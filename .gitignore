@@ -16,3 +16,6 @@
 # Scratch
 /only
 __pycache__/
+# Analyzer run log
+/config/analyzer/analyzer.log
+/config/analyzer/output/

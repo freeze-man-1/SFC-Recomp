@@ -1,0 +1,83 @@
+<title>Spectral Force Chronicle Port</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: status line and function bar first, controls beside it, then work lists by area. */
+:root{--bg:#eef1f3;--panel:#fbfcfd;--ink:#17222b;--soft:#566570;--line:#cfd8de;--accent:#1c6a86;--on:#fff;--good:#2f7a4d;--warn:#9a6410;--head:"Space Grotesk",system-ui,sans-serif;--text:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111a20;--panel:#18232b;--ink:#e3eaee;--soft:#9dacb6;--line:#2d3c46;--accent:#62b6d3;--on:#0b1a21;--good:#74c795;--warn:#e0b060;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111a20;--panel:#18232b;--ink:#e3eaee;--soft:#9dacb6;--line:#2d3c46;--accent:#62b6d3;--on:#0b1a21;--good:#74c795;--warn:#e0b060;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--text);max-width:1040px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px;overflow-wrap:anywhere}
+h1,h2{font-family:var(--head);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:30px}h2{font-size:19px}p{margin:0;max-width:65ch}
+main{display:grid;gap:32px;margin-top:24px}
+.soft{color:var(--soft)}.small{font-size:13px}
+section{display:grid;gap:12px;min-width:0}
+.control{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 14px var(--text);padding:9px 14px;border-radius:4px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+button.primary{background:var(--accent);color:var(--on)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea{width:100%;min-height:84px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:10px}
+.bar{display:flex;height:26px;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--bg)}
+.bar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-variant-numeric:tabular-nums}
+.legend i{display:inline-block;width:11px;height:11px;margin-right:7px}
+ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+li>*{min-width:0}
+.tag{font-weight:600;font-size:13px}.done{color:var(--good)}.doing{color:var(--accent)}.left{color:var(--warn)}
+@media(max-width:480px){li{grid-template-columns:1fr;gap:2px}}
+</style>
+<header><h1>Spectral Force Chronicle Port</h1><p class="soft" id="headline">Progress loads here from the project's saved status.</p><p class="soft small" id="stamp"></p></header>
+<main>
+<section class="control"><h2>Tell Claude what to do</h2><p class="small soft" id="reach">Checking whether the working session can be reached.</p>
+<div class="row" id="quick"></div>
+<label for="msg" class="small">Or write your own instruction</label><textarea id="msg" maxlength="1500" placeholder="For example: look at the striped frames after New Game next"></textarea>
+<div class="row"><button class="primary" id="send" disabled>Send instruction</button><span class="small" id="note" role="status"></span></div></section>
+<section><h2>Functions converted</h2><div class="bar" id="bar" role="img" aria-label="Function conversion"></div><div class="legend small" id="legend"></div><p class="small soft" id="barnote"></p></section>
+<div id="areas" style="display:grid;gap:32px"></div>
+<section id="qsec" hidden><h2>Saved instructions</h2><p class="small soft">Saved when the session could not be reached. Claude reads them when the session next runs.</p><ul id="queue"></ul></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),COL=['var(--accent)','var(--good)','var(--warn)','var(--soft)'];
+const QUICK=["Continue with the next item","Run the in-game comparison again","Pause after the current step","Post a status update here"];
+let db=null,cm=null,can='off',edit=false,busy=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function render(d){
+  $('headline').textContent=d.headline||'';$('stamp').textContent=d.updated?'Updated '+d.updated:'';
+  const s=Array.isArray(d.split)?d.split:[],tot=s.reduce((a,x)=>a+x.n,0)||1;
+  $('bar').replaceChildren(...s.map((x,i)=>{const e=el('span');e.style.width=100*x.n/tot+'%';e.style.background=COL[i%4];return e}));
+  $('bar').setAttribute('aria-label',s.map(x=>x.n+' '+x.label).join(', '));
+  $('legend').replaceChildren(...s.map((x,i)=>{const e=el('span'),k=el('i');k.style.background=COL[i%4];e.append(k,x.n.toLocaleString()+' '+x.label);return e}));
+  $('barnote').textContent=d.note||'';
+  $('areas').replaceChildren(...(d.areas||[]).map(a=>{const e=el('section'),u=el('ul');e.append(el('h2','',a.name),u);(a.items||[]).forEach(it=>{const l=el('li');l.append(el('span','tag '+it.state,({done:'Done',doing:'In progress',left:'To do'})[it.state]||it.state),el('span','',it.text));u.append(l)});return e}));
+}
+function setControls(){
+  const on=edit&&(can==='available'||db)&&!busy;$('send').disabled=!on;document.querySelectorAll('#quick button').forEach(b=>b.disabled=!on);
+  $('reach').textContent=!edit?'Only the owner can send instructions.':can==='available'?'A Claude session is reachable. Instructions go to it as a comment, and it replies in the comment thread.':'No Claude session is reachable right now. Instructions are saved below and read when the session next runs.';
+}
+async function check(){if(cm)try{can=await cm.canSendToClaude()}catch(e){can='off'}setControls()}
+async function send(text){
+  text=text.trim();if(!text||busy)return false;busy=true;setControls();$('note').textContent='Sending';let ok=false;
+  try{
+    if(cm&&can==='available'){const anchor=await cm.anchorFor($('msg'));await cm.sendToClaude({anchor,text});$('note').textContent='Sent to the session.';ok=true}
+    else if(db){await db.collection('requests').add({text,at:new Date().toISOString(),status:'waiting'});$('note').textContent='Saved for the next run.';ok=true}
+    else $('note').textContent='Could not send: nothing is available in this view.';
+  }catch(e){$('note').textContent=e.code==='consent_required'?'Not sent. Allow this page to comment as you, then try again.':e.code==='claude_unavailable'||e.code==='forbidden'?'Not sent. The session cannot be reached; press send again to save it.':'Not sent ('+(e.code||'error')+'). Your text is still here.';if(e.code==='claude_unavailable'||e.code==='forbidden')can='no_session'}
+  busy=false;setControls();return ok;
+}
+QUICK.forEach((t,i)=>{const b=el('button',i?'':'primary',t);b.disabled=true;b.id='quick'+i;b.onclick=()=>send(t);$('quick').append(b)});
+$('send').onclick=async()=>{const v=$('msg').value;if(!v.trim()){$('note').textContent='Write an instruction first.';return}if(await send(v))$('msg').value=''};
+(async()=>{
+  const C=window.claude;if(!C){$('headline').textContent='Open this page on claude.ai to see progress.';setControls();return}
+  const [d,c,u]=await Promise.all([C.use('db'),C.use('comments'),C.use('user')]);db=d;cm=c;
+  try{edit=u?await u.canEdit()===true:false}catch(e){}
+  await check();setInterval(check,30000);
+  if(!db){$('headline').textContent='Sign in to claude.ai to see progress.';return}
+  const t=setTimeout(()=>{$('headline').textContent='Progress did not load. Reload the page to try again.'},10000);
+  db.doc('progress/current').onSnapshot(s=>{clearTimeout(t);if(s.exists)render(s.data());else $('headline').textContent='No status has been saved yet.'},()=>{clearTimeout(t);$('headline').textContent='Progress could not be read in this view.'});
+  if(edit)db.collection('requests').orderBy('at','desc').limit(20).onSnapshot(q=>{$('qsec').hidden=!q.docs.length;$('queue').replaceChildren(...q.docs.map(x=>{const v=x.data(),l=el('li');l.append(el('span','tag '+(v.status==='done'?'done':'left'),v.status==='done'?'Read':'Waiting'),el('span','',v.text));return l}))},()=>{});
+})();
+</script>

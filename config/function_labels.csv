@@ -1,0 +1,1232 @@
+Address,Label,Category,Confidence,Evidence
+0x001003C0,SaveOrLoadSaveFile,memcard,likely,"uses ""SAVEFILE"" names"
+0x00100e08,WriteSaveFile,memcard,confirmed,"SAVEFILE string, buffer size and card calls read in the disassembly"
+0x00100ee0,ReadSaveFile,memcard,confirmed,"SAVEFILE string, buffer size and card calls read in the disassembly"
+0x00101d90,LoadWorld,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x001021d8,DestroyWorld,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x00102268,DestroyXmpTextureCb,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x001023B8,Box_Center,data,confirmed,half the sum of the two corner vectors at +72 and +84
+0x001031D0,DestroyGameSystems,engine,likely,frees what InitGameSystems made
+0x001033F0,InitGameSystems,engine,likely,loads the font and creates all UI screens
+0x00103718,RunFrame,engine,confirmed,"takes the frame time and updates every subsystem, UI and rendering"
+0x00103D80,RenderSceneModeA,engine,likely,one of three RenderScene routines
+0x00103FF8,RenderSceneModeB,engine,likely,one of three RenderScene routines
+0x00104528,RenderSceneModeC,engine,likely,one of three RenderScene routines
+0x00104880,RenderScene,engine,likely,chooses one of three render routines
+0x00104E40,ClearScreenFor100Ms,engine,confirmed,"if the flag at +0xEC is set: clears the camera to black, begins/ends its update and presents until GetTimeMs has advanced 100, then clears the flag"
+0x00105FC8,TreeMap_First,data,confirmed,puts the cursor (+92) on the first node of the tree (+88) and returns its value
+0x00106008,TreeMap_AtEnd,data,confirmed,true when the cursor (+92) is empty or on the last node
+0x00106080,TreeMap_Next,data,confirmed,moves the cursor (+92) to the next node and returns its value
+0x001060D0,LoadBmpTexture,engine,likely,callers pass *.BMP names; reads a texture through the pack
+0x001068A0,OpenWideTextFile,engine,likely,callers then use wide-character functions on the result
+0x00106B88,OpenRwStream,engine,likely,"prints ""xpRwStreamOpen fail:%s"""
+0x00106c40,CloseAnyStream,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x00106F40,OpenPackFile,engine,likely,callers pass *.STR pack paths
+0x00106F98,ClosePackFile,engine,likely,closes the stream opened by OpenPackFile and remembers the pack name
+0x00107160,BuildPackPath,engine,likely,picks PACK / TWPACK / USAPACK / FREPACK directory
+0x00107420,OpenTextFile,engine,likely,"callers read *.TXT/.ADF-style files; prints ""xpfopen fail"""
+0x001074E0,ReadTextLine,engine,likely,paired with OpenTextFile in every parser
+0x00107520,FileManager_Init,engine,likely,clears the 0x89158-byte file manager and stores it globally
+0x001075B8,OpenPackStream,engine,likely,"prints ""Cant open stream file!!!"""
+0x00107668,ReadPackHeader,engine,likely,"reads name, entry count and a table of 0x8C-byte entries from the pack stream"
+0x001076E0,ClosePackStream,engine,likely,closes the stream and saves the last pack's name and count
+0x00107EF0,OpenTextFile_Impl,engine,likely,"body behind OpenTextFile; prints ""xpfopen fail: %s"""
+0x00108560,SeekPackEntry,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x001086a0,ReadTexDictionaryFromPack,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x001087a8,ReadWorldFromPack,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x00109168,RoundUpTo64,engine,confirmed,rounds a size up to a multiple of 64
+0x001099b0,FindMemoryPackFile,file,confirmed,"strings, pack entry fields (0x8C each) and RenderWare calls read in the disassembly"
+0x00109C98,SectorAfter,file,confirmed,rounds down to a multiple of 2048 and adds 2048
+0x00109CB8,RoundDownToSector,file,confirmed,rounds down to a multiple of 2048
+0x0010A5F0,StrcpyWrapper,engine,confirmed,wrapper that only calls libc_strcpy with its own arguments
+0x0010AA38,TextParser_Init,engine,likely,called before every data-file parse
+0x0010AA40,TextParser_Destroy,engine,likely,called after every data-file parse
+0x0010AA68,ReadTextKeyword,engine,confirmed,copies the next token; used by every data-file parser
+0x0010B710,IsWordBreakChar,ui,confirmed,"true for space, full stop, comma, ! and ? and for codes above 126"
+0x0010CC18,AllocAligned64,engine,confirmed,"calls libc_memalign(64, size) between the heap lock hooks"
+0x0010CCA0,FreeMem,engine,confirmed,calls libc_free between the heap lock hooks
+0x0010D1A8,FreeMemWrapper,engine,confirmed,wrapper that only calls FreeMem with its own arguments
+0x0010D1C8,WcscmpWrapper,engine,confirmed,wrapper that only calls libc_wcscmp with its own arguments
+0x0010DA48,SetVertexX,ui,likely,stores f12 at +0 of a0; SetQuadPositions calls it with x0 (f12) and x1 (f14) for each vertex
+0x0010DA50,SetVertexY,ui,likely,stores f12 at +4 of a0; SetQuadPositions calls it with y0 (f13) and y1 (f15) for each vertex
+0x0010E650,DebugLogMessage,engine,likely,"prints ""[%s] %s, %d> %s"" with ASSERT / WARNING"
+0x0010EAB0,BitGrid_SetBit,engine,confirmed,sets or clears bit y*width+x of a bit map (+12)
+0x0010EB10,BitGrid_TestBit,engine,confirmed,tests bit y*width+x of a bit map (+12)
+0x0010F0E0,SwapBytes16InPlace,data,confirmed,swaps the two bytes of a 16-bit value in memory
+0x00110A78,MallocWrapper,engine,confirmed,wrapper that only calls libc_malloc with its own arguments
+0x00110A98,FreeWrapper,engine,confirmed,wrapper that only calls libc_free with its own arguments
+0x00110BA8,ZenMem_DumpPools,engine,likely,"prints the ""ZenMem Show Pool"" report"
+0x00112140,TreeNode_LastOfLeft,data,confirmed,takes the left child (+16) and follows right links (+20) to the end
+0x001125D0,Tree_Find,data,confirmed,"walks a sorted tree (left +16, right +20, key +0) and returns the value at +4 of the matching node"
+0x00112610,TreeNode_Next,data,confirmed,"in-order successor of a tree node (parent +12, left +16, right +20)"
+0x001126E0,Tree_First,data,confirmed,follows the left links (+16) from the root to the last node
+0x00112710,Tree_Last,data,confirmed,follows the right links (+20) from the root to the last node
+0x00114C08,LaunchElfAndStopTimer,engine,confirmed,"disables INTC 9, removes its handler, then LoadExecPS2"
+0x00114CA8,GetTimeMs,engine,confirmed,combines the timer 0 count with its overflow counter and divides by 0x2400
+0x00114D38,SelectVideoMode,engine,confirmed,"prints ""Video Mode Set : %d"""
+0x00114EA8,ClearCamera,engine,confirmed,wrapper that only calls RwCameraClear
+0x00114EC8,BeginCameraUpdateOnce,engine,confirmed,"calls the camera begin only if not already begun, sets the flag"
+0x00114F00,EndCameraUpdateOnce,engine,confirmed,"calls the camera end only if begun, clears the flag"
+0x00114F30,LoadTextureCallback,engine,likely,"prints ""Can't read texture: %s ,%s"""
+0x00115140,DestroyTexture,engine,likely,wraps two RenderWare calls; callers free loaded textures
+0x00115170,LoadIopModulePack,engine,likely,reads a pack of IOP modules into memory and starts them
+0x00115400,LoadIopModules,engine,confirmed,"loads SIO2MAN, LIBSD, SDRDRV and other IRX files"
+0x001155B8,FileAccessBeginHook_Empty,engine,confirmed,empty function called before file access
+0x001155C0,FileAccessEndHook_Empty,engine,confirmed,empty function called after file access
+0x001155C8,HeapLockHook_Empty,engine,confirmed,empty function called before every engine allocation
+0x001155D0,HeapUnlockHook_Empty,engine,confirmed,empty function called after every engine allocation
+0x001155E8,GameMain,engine,confirmed,"called from entry: CD, IOP modules, framework, then TickFrame"
+0x001157F8,PresentCamera,engine,confirmed,"calls RwCameraShowRaster with window 0, flags 1"
+0x00115CD0,InitFramework,engine,confirmed,"prints ""FrameWork Created!!"" / ""OneTimeInit!!"", sets up RenderWare, font, pad, audio, movie"
+0x00116070,InitRenderWare,engine,confirmed,"starts the engine and prints ""SubSystem %d"" list"
+0x001162E0,UpdateInput,movie,confirmed,refreshes pad state for the frame; also called by PollMovieSkipButton
+0x00116368,TickFrame,engine,confirmed,"one frame: input update, then RunFrame"
+0x00116FF8,GetFreeIopMemory,engine,likely,wraps sceSifQueryTotalFreeMemSize
+0x001170D0,InitCdFileSystem,engine,confirmed,"loads RTFSSIOP.IRX and registers the ""dvd:"" device"
+0x001177D0,SetVibrationStrength,input,confirmed,"checks both weights are 0..1, scales by 255"
+0x001178B8,PollPadState,input,confirmed,"checks scePad2GetState, then button and vibration profiles"
+0x001179F0,InitPads,input,confirmed,"sceDbcInit, scePad2Init, creates sockets, then the state poll"
+0x00117B60,ShutdownPads,input,confirmed,"deletes sockets, scePad2End, sceDbcEnd"
+0x00117C90,ReadPads,input,confirmed,"PollPadState, scePad2Read, scePad2GetButtonInfo for each button"
+0x00118D70,SetPadVibration,input,confirmed,builds motor bits and calls sceVibSetActParam
+0x00118E70,SetPadVibrationMotors,input,confirmed,called by SetVibrationStrength with scaled motor values
+0x00118EC0,InitMovieSystem,movie,confirmed,"clears state, calls the movie sound-init and setter functions"
+0x00118F08,FreeMovieQuadWrapper,movie,confirmed,wrapper that only calls FreeMovieQuad with its own arguments
+0x00118F28,BuildMovieQuad,movie,confirmed,allocates 0x400 bytes and fills four 0x100-byte vertex groups; called by PlayMovie
+0x001191A8,FreeMovieQuad,movie,confirmed,frees the pointer BuildMovieQuad stored and clears it
+0x001191E0,DrawMovieQuad,movie,confirmed,draws the four quad groups through RenderWare state/draw calls
+0x00119290,PollMovieSkipButton,movie,confirmed,callback: returns 1 when Start is pressed 500 ms or more after movie start
+0x00119330,PlayMovie,movie,confirmed,"builds ""%s\MOVIE\%s"" .PSS path, records start time, registers PollMovieSkipButton, calls PlayPssFile"
+0x001194C0,DrawMovieQuadWrapper,movie,confirmed,wrapper that only calls DrawMovieQuad with its own arguments
+0x001194E8,AllocSpu2Buffer,audio,confirmed,"prints ""[Util_AllocateMem] Create SPU2 buffer failed"""
+0x00119548,AllocMainMemBuffer,audio,confirmed,"prints ""Failed to allocate main memory"""
+0x001195C8,AllocIopBuffer,audio,confirmed,"prints ""[Util_AllocateMem] Create IOP buffer failed"""
+0x001196F8,CopyShortName,audio,confirmed,copies a string only if shorter than 14 characters
+0x00119780,InitAudio,audio,confirmed,"allocates buffers, ZenFS_Setup, ZenAudio_Create, creates handles"
+0x001199D0,ShutdownAudio,audio,confirmed,"stops and destroys sounds, ZenAudio_Destroy"
+0x00119C40,LoadSoundEffectPack,engine,likely,builds SFX.STR and *.XAU paths
+0x00119F60,PlaySoundEffect,audio,confirmed,"looks up a 7-digit sound id, sets volume, ZenAudio_PlayMem"
+0x0011A390,PlayBgm,audio,confirmed,builds \RESOURCE\MEDIA\BGM\*.XAU path and calls ZenAudio_PlayByName
+0x0011A418,StopBgm,audio,confirmed,ZenAudio_StopSound then ZenAudio_DoWork
+0x0011A518,ZenAudio_DoWorkWrapper,audio,confirmed,wrapper that only calls ZenAudio_DoWork with its own arguments
+0x0011A5C8,InitMemoryCard,memcard,likely,"save id BISLPM-65967, icon paths"
+0x0011A800,MemoryCard_CheckErrorA,memcard,likely,MemoryCard.cpp assert on xfsGetErrorCode()
+0x0011ABA8,MemoryCard_CheckErrorB,memcard,likely,MemoryCard.cpp assert on xfsGetErrorCode()
+0x0011AC90,UnmountCdDriverWrapper,file,confirmed,wrapper that only calls UnmountCdDriver with its own arguments
+0x0011B1D8,MountHddPartitionsWrapper,file,confirmed,wrapper that only calls MountHddPartitions with its own arguments
+0x0011B1F8,UnmountHddPartitionsWrapper,file,confirmed,wrapper that only calls UnmountHddPartitions with its own arguments
+0x0011b780,UnmountCdDriver,file,confirmed,device string and driver call read in the disassembly
+0x0011C300,MountHddPartitions,file,confirmed,"initialises hdd0:, mounts hdd0:__common on pfs0: and hdd0:_tmp on pfs1:"
+0x0011C3C0,UnmountHddPartitions,file,confirmed,"unmounts pfs0: and pfs1:, shuts hdd0: down"
+0x0011c498,MountHddPartition,file,confirmed,device string and driver call read in the disassembly
+0x0011dd28,MountHddPartitionAsync,file,confirmed,device string and driver call read in the disassembly
+0x001219D0,OpenStagePack,data,likely,opens STAGESTR.STR
+0x00121AA0,OpenCharacterPack,data,likely,opens AISTR.STR
+0x001220b0,LoadAiPack,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00125C80,LoadStage,data,likely,"opens STAGESTR.STR; map, BSP and lighting paths"
+0x001274B8,ParseFaceFile,data,likely,"FAC files, keywords DFF, DMFName, UVFName"
+0x00127988,LoadHeadModel,data,likely,RESOURCE\HEAD\DFF
+0x001279f8,LoadHeadDmfA,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00127a90,LoadHeadDmfB,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00127b28,LoadHeadUvf,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00129bb0,PreloadFx0624200,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0012A958,LoadSkillResource,data,likely,SKILL\%s
+0x0013CB08,LoadAbilityAndCharacterText,data,likely,"AIDESC.STR: ABILITY.ADF, CHAR.ADF"
+0x0013D950,Records580_IndexOf,data,confirmed,"index of the 580-byte record whose first word is given, -1 if none"
+0x0013DA08,Records1092_FindById,data,confirmed,1092-byte record whose first word is given
+0x0013EB40,Amounts_SetFirst,data,confirmed,stores a value capped at 999999 at +0
+0x0013EB60,Amounts_AddFirst,data,confirmed,adds to the value at +0 and caps it at 999999
+0x0013EB88,Amounts_SubtractFirst,data,confirmed,subtracts from the value at +0 and stops at 0
+0x0013EBA8,Amounts_SetSecond,data,confirmed,stores a value capped at 999999 at +4
+0x0013EBC8,Amounts_AddSecond,data,confirmed,adds to the value at +4 and caps it at 999999
+0x0013EBF0,Amounts_SubtractSecond,data,confirmed,subtracts from the value at +4 and stops at 0
+0x0013f848,ToggleFx0623200,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00146E88,ParseCharacterFile,data,likely,"keywords Radius, CLASS, TYPE, STR"
+0x00149BC0,FindFreeOf30,data,confirmed,first of 30 pointed-to entries whose first word is zero
+0x0014A330,FindFreeOf50,data,confirmed,first of 50 entries of 56 bytes whose word at +52 is zero
+0x0014A920,LoadShadowModel,data,likely,RESOURCE\AI\SHADOW\SHADOW.DFF
+0x0014AAB0,FindFreeCounted,data,confirmed,first of the +100 counted pointed-to entries whose word at +4 is zero
+0x0014BA70,ParseMotionList,data,likely,"keywords NumOfMotion, ANMName"
+0x0014C430,FindFreeOf100_At800,data,confirmed,first of 100 pointed-to entries (list at +800) whose first word is zero
+0x0014C468,FindFreeOf100_At400,data,confirmed,first of 100 pointed-to entries (list at +400) whose first word is zero
+0x0014C4A0,FindFreeOf100_Word4,data,confirmed,first of 100 pointed-to entries whose word at +4 is zero
+0x0014D490,WrapDegrees,engine,confirmed,brings an angle into 0 to 360
+0x00150A98,ProjectPointOnPlane,data,confirmed,point moved along the normal by its distance to the plane
+0x00150B28,PlaneDistance,data,confirmed,dot product of (point - point on the plane) and the normal
+0x00155130,FindFreeOf20,data,confirmed,first of 20 pointed-to entries whose first word is zero
+0x00155168,FindFreeOf40_At80,data,confirmed,first of 40 pointed-to entries (list at +80) whose first word is zero
+0x001551A0,ParseMorphAnimation,data,likely,"keywords DMA, DMorphTargetName, MotionNum"
+0x00155740,LoadMorphTarget,data,likely,RESOURCE\DMORPH files
+0x00155C50,ParseStateMachineFile,data,likely,"FSF files, keywords NumOfState, StateID"
+0x0015B8D0,OpenEffectModelPack,effects,likely,opens FXMODEL.STR
+0x0015bee8,AddFxSlot,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0015bf70,AddFxSlotOnce,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0015c590,SetFxSlotName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0015C5C0,OpenEffectScript,effects,likely,builds RESOURCE\FX\%s\%s.CSE
+0x0015CD38,LoadEffectModel,effects,likely,builds .anm/.dff/TEXTURES paths for one effect
+0x0015F810,GetClumpColor,effects,likely,log string starts with this name
+0x0015F8E0,AssignMaterialAnim,effects,likely,"log string ""AssignMA:"""
+0x0015FAF8,AssignColor,effects,likely,"log string ""AssignColor:"""
+0x001612F0,OpenParticleFile,effects,likely,builds RESOURCE\FX\%s.CPS
+0x00161350,ParseParticleFile,effects,likely,"keywords *ParticleLifeTime, *ParticlePerGen"
+0x001620E0,CreateParticle,effects,likely,"prints ""Particle Kind not exist"" / ""Pool is empty"""
+0x001622B8,LoadAllParticles,effects,likely,builds RESOURCE\FX\ALLPRT.PRT
+0x00162308,ParseParticleList,effects,likely,"keywords *KindNumber, *ParticleKind"
+0x00162a58,MakeIgaFileName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00162AC8,ParseInGameAnimation,data,likely,"IGA files, keywords TotalFrame, AINum"
+0x00163790,ParseInGameAnimationWrapper,engine,confirmed,wrapper that only calls ParseInGameAnimation with its own arguments
+0x00164230,LoadInGamePack,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001647a8,MakeLDffFileName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00164ba8,MakeDlgFileName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00164c18,MakeIgdFileName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00164C88,Entries20_FindById,data,confirmed,entry of 20 bytes whose word at +4 is the given id
+0x00164CC0,LoadInGameDialogueText,data,likely,RESOURCE\INGAME\DLG
+0x00164FA0,ParseInGameDialogueScript,data,likely,IGD files
+0x001660A0,LoadDialogueCharacterImages,ui,likely,UN00%d.BMP from CHAR.STR
+0x001663A8,Entries24_FindValue,data,confirmed,value at +20 of the 24-byte entry whose word at +16 is the given id
+0x001665d0,MakeIgeFileName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00166640,ParseInGameEntities,data,likely,"IGE files, keywords EntityNum, BONE"
+0x00167ad8,MakeIgvFileName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00167B48,ParseInGameEnvironment,data,likely,"IGV files: StageBsp, FOGCOLOR, FOGDISTANCE"
+0x00168A30,ParseInGameSounds,data,likely,"IGS files: SOUNDNUM, STARTFRAME"
+0x00169070,ParseStageMap,data,likely,"keywords MapBSP, MapProperty, NODE, SOBJ"
+0x00169B08,LoadStaticObjectModel,data,likely,RESOURCE\Stage\STATOBJ\%s.DFF
+0x0016CA58,DistanceSquared3,engine,confirmed,sum of the squared differences of two three-float vectors
+0x00173DB0,SquareFloat,engine,confirmed,returns x*x
+0x00174EA0,LoadItems,data,likely,"ITEM.STR: EQUIP.ICF, keyword ATK"
+0x00176C78,FindIndexOf24,data,confirmed,"index of the first of 24 entries (148 bytes) with the given first word, -1 if none"
+0x001785E0,OpenCameraScript,data,likely,RESOURCE\CAMERA\SSF
+0x00178738,ParseCameraScript,data,likely,"keywords TOTALFRAME, TYPE, CAMERA, SOUND"
+0x00178e80,LoadCameraFiles,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00178F40,FindFreeOf40_Word16,data,confirmed,first of 40 pointed-to entries whose word at +16 is zero
+0x0017a3b8,SetCharImagePathA,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0017B6F0,ParseEventFile,data,likely,"keywords EVENTCOUNT, NUMOFDIALOGUE, AITYPE"
+0x0017BF18,CIAISound_SetASDName,audio,confirmed,log string contains its name
+0x0017BF80,Entries12_FindById,data,confirmed,entry of 12 bytes whose first word is the given id
+0x0017BFB8,CIAISound_LoadASD,audio,confirmed,log string contains its name
+0x0017C490,CIAISoundManager_LoadASD,audio,confirmed,log string contains its name
+0x0017e7e8,MakeDlgFileNameB,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0017e858,MakeBrfFileName,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0017EBB8,LoadBriefing,ui,likely,opens BRIEF.STR data
+0x0017F220,LoadBriefingBackground,ui,likely,from BG.STR
+0x00187818,LoadMap003Image,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x00187960,LoadMap004Image,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001885D0,KeyValues16_Find,data,confirmed,value of the given key among 16 key/value pairs
+0x00190A68,ListPool_Take,data,confirmed,takes the first list object whose flag is zero and sets the flag
+0x00190AA0,ListPool_Release,data,confirmed,clears the flag of the given list object
+0x00190B00,ListPool_At,data,confirmed,object of the n-th list node
+0x00192368,NextIndexWrapped,ui,confirmed,index+1 or 0 past the count (+4)
+0x00192380,PrevIndexWrapped,ui,confirmed,index-1 or count-1 below 0
+0x0019c838,SetSkillImagePath,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x0019C878,LoadSkillIcons,ui,likely,from SKILL.STR
+0x001A00B8,LoadUiBackground,ui,likely,opens BG.STR and loads a background
+0x001a26b8,LoadInGameImage,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001A9500,UpdateLoadingScreen,engine,confirmed,every 20+ ms redraws through RenderScene; called by all file loading code
+0x001a9960,LoadBackgroundImageA,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001A9D78,UpdateIntroLogos,ui,likely,"plays IFLOGO, NLLOGO, XPEC movies in sequence"
+0x001AA098,LoadMessageBoxText,ui,likely,reads MSGBOX.MSB
+0x001AAC00,UpdateMessageBox,ui,likely,plays cursor/confirm sounds while a message box is open
+0x001AB428,LoadMovieList,ui,likely,reads TEXT\MOVIE.ADF
+0x001ae218,LoadBackgroundImageB,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001b0fc8,CreateTestText,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001B11C0,LoadPerformanceLessons,ui,likely,reads PERFORM.PFF
+0x001b3980,SetCharImagePathB,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001B7980,LoadHeadIcons,ui,likely,UH%d.BMP from HEAD.STR
+0x001c36e0,SetCharImagePathC,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001cac40,LoadImage7002400,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001CB900,TitleScreen_SetActive,ui,likely,"flag set: load textures, glow table, sounds, music; clear: stop music, free"
+0x001CBA08,UpdateTitleScreen,ui,likely,"updates glow, plays menu sounds, stops title music"
+0x001CBD50,DrawTitleMenuPart,ui,likely,called only from the title drawing code
+0x001CC0D8,DrawTitleGlowGrid,title,confirmed,"draws the 16x16 glow grid using 16.0, 1/32, 1/16"
+0x001CC7E8,LoadTitleTextures,title,confirmed,loads MAP007..MAP010 from the MAP pack
+0x001CC918,FreeTitleTextures,title,confirmed,destroys the textures LoadTitleTextures made
+0x001CCA00,PlayTitleBgm,title,confirmed,"calls PlayBgm with ""4000100"""
+0x001CCA28,StopTitleBgm,title,confirmed,calls StopBgm
+0x001CCA50,BuildTitleGlowAlphaTable,title,confirmed,fills the 17x17 table clamp(1-r/128)*255
+0x001CCED0,RenderTitleScreen,ui,likely,camera begin/end around glow and menu drawing
+0x001cd1a0,LoadSkillIconPack,engine,confirmed,"file name string, buffer and loader call read in the disassembly"
+0x001CD200,CreateUiScreens,ui,likely,constructs every UI screen; called by InitGameSystems
+0x001CD6A0,DestroyUiScreens,ui,likely,destroys every UI screen; called by DestroyGameSystems
+0x001CDA08,UiManager_SetNextScreen,ui,likely,stores the requested screen id at +8
+0x001CDA10,UiManager_HandleScreenChange,ui,likely,enters/leaves screens on state change
+0x001CDC88,SetQuadPositions,ui,likely,writes 3- or 4-vertex screen positions
+0x001CDE20,SetQuadTexCoords,ui,likely,writes 3- or 4-vertex UV values
+0x001CDF28,SetQuadColor,ui,likely,writes RGBA into 3 or 4 vertices
+0x001CE040,LoadUiMapTexture,ui,likely,RESOURCE\UI\MAP\ + name + .BMP
+0x001CE0F0,OpenUiMapPack,ui,likely,opens PACK\UI\MAP.STR
+0x001CE2A8,UiManager_Update,ui,likely,updates the active UI screen
+0x001CE510,UiManager_Render,ui,likely,called by all three scene render routines
+0x001CFE58,LoadUiWords,ui,likely,reads UIWORD.TXT
+0x001D0110,LoadUiBgmList,ui,likely,reads UIBGM.BGM
+0x001D0738,LoadChapterNames,ui,likely,reads CHAPTERNAME.TXT
+0x001D0A88,KeyValues_Find,data,confirmed,value of the given key in the counted key/value list at +0x478
+0x001D0D80,LoadWarriorList,ui,likely,reads WARRIOR.WPF
+0x001d8140,cxx_builtin_delete,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d82e0,cxx_builtin_vec_delete,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d83e0,cxx_default_terminate,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d84a8,cxx_get_eh_context,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d8840,cxx_eh_rtime_match,c++,confirmed,"calls the match function at offset 0 of *ps2___get_eh_info() with (info, a0, 0) and returns result != 0, as __eh_rtime_match in libgcc2"
+0x001d93b0,cxx_terminate,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d93c8,cxx_default_unexpected,c++,confirmed,initial value of the unexpected handler word 0x315058; its only call is cxx_terminate
+0x001d93d8,cxx_set_terminate,c++,confirmed,stores a0 into the terminate handler word 0x314a60 (initially cxx_default_terminate 0x1d83e0) and returns the old value
+0x001d93e8,cxx_set_unexpected,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d93f8,cxx_unexpected,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d9410,cxx_cp_exception_info,c++,confirmed,"returns *ps2___get_eh_info() + 8, the value field, as __cp_exception_info in gcc 2.95"
+0x001d9438,cxx_cp_eh_info,c++,confirmed,"returns *ps2___get_eh_info(), as __cp_eh_info in gcc 2.95 exception.cc"
+0x001d94b8,cxx_eh_free,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001d9908,cxx_throw_bad_typeid,c++,confirmed,"ps2___eh_alloc(4), stores the bad_typeid vtable 0x3e9f08, pushes it with bad_typeid_dtor 0x1db108 and calls ps2___throw"
+0x001d9988,cxx_uncaught_exception,c++,confirmed,"returns p && !p->caught (+0x14) for p = *ps2___get_eh_info(), as std::uncaught_exception in gcc 2.95"
+0x001d99e8,bad_exception_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001d9a18,bad_exception_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001D9A30,typeinfo_bad_exception,c++,confirmed,"returns the RTTI record named ""13bad_exception"""
+0x001d9a80,exception_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001d9ab0,exception_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001D9AC8,typeinfo_exception,c++,confirmed,"returns the RTTI record named ""9exception"""
+0x001da6c8,cxx_register_frame,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001da720,cxx_register_frame_table,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001da7c8,cxx_deregister_frame,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001dab38,cxx_set_new_handler,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001dab58,bad_alloc_what,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001DAB68,typeinfo_bad_alloc,c++,confirmed,"returns the RTTI record named ""9bad_alloc"""
+0x001dabb8,bad_alloc_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001dac80,cxx_rtti_si,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001daca0,cxx_rtti_user,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001daf60,cxx_class_type_info_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001DAF80,typeinfo___class_type_info,c++,confirmed,"returns the RTTI record named ""17__class_type_info"""
+0x001dafd0,cxx_class_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001daff0,cxx_si_type_info_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001DB010,typeinfo___si_type_info,c++,confirmed,"returns the RTTI record named ""14__si_type_info"""
+0x001db060,cxx_si_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001db080,cxx_user_type_info_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001DB098,typeinfo___user_type_info,c++,confirmed,"returns the RTTI record named ""16__user_type_info"""
+0x001db0e8,cxx_user_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001db108,bad_typeid_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001db138,bad_typeid_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001DB150,typeinfo_bad_typeid,c++,confirmed,"returns the RTTI record named ""10bad_typeid"""
+0x001db1a0,bad_cast_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001db1d0,bad_cast_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001DB1E8,typeinfo_bad_cast,c++,confirmed,"returns the RTTI record named ""8bad_cast"""
+0x001db238,type_info_ne,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001db260,type_info_ctor,c++,confirmed,stores this class vtable into the object and returns it
+0x001DB278,typeinfo_type_info,c++,confirmed,"returns the RTTI record named ""9type_info"""
+0x001db7f8,cxx_rtti_ptr,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001db818,cxx_rtti_attr,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001db840,cxx_rtti_func,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001db860,cxx_rtti_ptmf,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001db880,cxx_rtti_ptmd,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001db8a0,cxx_rtti_array,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x001db970,cxx_ti_v,c++,confirmed,builds the builtin type_info whose name string is 'v'
+0x001db9a8,cxx_ti_x,c++,confirmed,builds the builtin type_info whose name string is 'x'
+0x001db9e0,cxx_ti_l,c++,confirmed,builds the builtin type_info whose name string is 'l'
+0x001dba18,cxx_ti_i,c++,confirmed,builds the builtin type_info whose name string is 'i'
+0x001dba50,cxx_ti_s,c++,confirmed,builds the builtin type_info whose name string is 's'
+0x001dba88,cxx_ti_b,c++,confirmed,builds the builtin type_info whose name string is 'b'
+0x001dbac0,cxx_ti_c,c++,confirmed,builds the builtin type_info whose name string is 'c'
+0x001dbaf8,cxx_ti_w,c++,confirmed,builds the builtin type_info whose name string is 'w'
+0x001dbb30,cxx_ti_r,c++,confirmed,builds the builtin type_info whose name string is 'r'
+0x001dbb68,cxx_ti_d,c++,confirmed,builds the builtin type_info whose name string is 'd'
+0x001dbba0,cxx_ti_f,c++,confirmed,builds the builtin type_info whose name string is 'f'
+0x001dbbd8,cxx_ti_Ui,c++,confirmed,builds the builtin type_info whose name string is 'Ui'
+0x001dbc10,cxx_ti_Ul,c++,confirmed,builds the builtin type_info whose name string is 'Ul'
+0x001dbc48,cxx_ti_Ux,c++,confirmed,builds the builtin type_info whose name string is 'Ux'
+0x001dbc80,cxx_ti_Us,c++,confirmed,builds the builtin type_info whose name string is 'Us'
+0x001dbcb8,cxx_ti_Uc,c++,confirmed,builds the builtin type_info whose name string is 'Uc'
+0x001dbcf0,cxx_ti_Sc,c++,confirmed,builds the builtin type_info whose name string is 'Sc'
+0x001DBD28,typeinfo___array_type_info,c++,confirmed,"returns the RTTI record named ""17__array_type_info"""
+0x001dbd78,cxx_array_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001DBD98,typeinfo___ptmd_type_info,c++,confirmed,"returns the RTTI record named ""16__ptmd_type_info"""
+0x001dbde8,cxx_ptmd_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001DBE08,typeinfo___ptmf_type_info,c++,confirmed,"returns the RTTI record named ""16__ptmf_type_info"""
+0x001dbe58,cxx_ptmf_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001DBE78,typeinfo___func_type_info,c++,confirmed,"returns the RTTI record named ""16__func_type_info"""
+0x001dbec8,cxx_func_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001DBEE8,typeinfo___builtin_type_info,c++,confirmed,"returns the RTTI record named ""19__builtin_type_info"""
+0x001dbf38,cxx_builtin_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001DBF58,typeinfo___attr_type_info,c++,confirmed,"returns the RTTI record named ""16__attr_type_info"""
+0x001dbfa8,cxx_attr_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001DBFC8,typeinfo___pointer_type_info,c++,confirmed,"returns the RTTI record named ""19__pointer_type_info"""
+0x001dc018,cxx_pointer_type_info_dtor,c++,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001DC0C8,libc_memcpy,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC174,libc_memmove,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC270,libc_memset,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC328,libc_strcat,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC458,libc_strchr,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC5F8,libc_strcmp,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC744,libc_strcpy,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC85C,libc_strlen,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DC9A0,libc_strncmp,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DCB68,libc_strncpy,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001dcd30,libc_fopen_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dce10,libc_fopen,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dce40,libc_flushall_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dce60,libc_flushall,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dce88,libc_fseek,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd298,libc_fwalk,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd330,libc_smakebuf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd3f8,libc_printf_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001DD448,libc_printf,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001dd4a8,libc_lflush,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd4c8,libc_srefill,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd630,libc_sprintf_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001DD6A8,libc_sprintf,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001dd728,libc_sread,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd790,libc_swrite,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd810,libc_sseek,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd878,libc_sclose,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd898,libc_wprintf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd8f0,libc_swprintf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dd9c0,libc_vswprintf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001dda20,libc_vsnwprintf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001DDAC8,libc_abort,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DDAD8,libc_assertFailed,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DDB08,libc_atexit,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DDBA0,libc_atof,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DDBE8,libc_calloc,libc,likely,newlib order and call pattern
+0x001DDC48,libc_memalign,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DDCA8,libc_malloc,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DDCF8,libc_free,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DDD40,libc_mbtowc,libc,likely,newlib order and call pattern
+0x001DDE58,libc_mbtowc_r,libc,likely,newlib order and call pattern
+0x001DE1A8,libc_heapLock,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DE208,libc_heapUnlock,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001de248,libc_mallinfo,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001de278,libc_malloc_stats,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001de2a0,libc_mallopt,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001DE2D0,libc_mstatsPrint,libc,likely,newlib order and call pattern
+0x001DE310,libc_mstats,libc,likely,newlib order and call pattern
+0x001DE338,libc_qsort,libc,likely,newlib order and call pattern
+0x001DED18,libc_srand,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001DED58,libc_realloc,libc,likely,newlib order and call pattern
+0x001DFCB0,libc_strtod,libc,likely,newlib order and call pattern
+0x001DFD08,libc_mbstowcs,libc,likely,newlib order and call pattern
+0x001E0068,libc_strcasecmp,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001E0138,libc_strstr,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001E01B0,libc_strtok,libc,likely,newlib order and call pattern
+0x001E01D8,libc_strtok_r,libc,likely,newlib order and call pattern
+0x001e0278,libc_strupr,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001E02F8,libc_wcscat,libc,likely,newlib order and call pattern
+0x001e0370,libc_wcschr,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001E03A8,libc_wcscmp,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001E0400,libc_wcscpy,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001E0460,libc_wcslen,libc,confirmed,disassembly: standard newlib algorithm; callers agree
+0x001E0510,libc_reverseString,libc,confirmed,swaps the characters of a string in place
+0x001E0588,libc_itoa_base,libc,confirmed,"digits from ""0123456789abc...z"" for a base, minus sign for base 10, then reverses"
+0x001E0DB8,libc_vfprintf_r,libc,likely,newlib order and call pattern
+0x001e37e0,libc_vfwprintf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001E5C00,libc_mallocExtendTop,libc,confirmed,"rounds to a page, sbrk, extends or replaces the top chunk"
+0x001E5E68,libc_malloc_r,libc,likely,newlib order and call pattern
+0x001E6598,libc_free_r,libc,likely,newlib order and call pattern
+0x001E6A00,libc_realloc_r,libc,likely,newlib order and call pattern
+0x001E6F80,libc_calloc_r,libc,likely,newlib order and call pattern
+0x001E7040,libc_memalign_r,libc,likely,newlib order and call pattern
+0x001e7210,libc_malloc_update_mallinfo,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e72c0,libc_mallinfo_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001E73B0,libc_mallocStatsPrint,libc,likely,newlib order and call pattern
+0x001e74a8,libc_mallopt_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e7568,libc_strtoul_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e7798,libc_strtoul,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e77d0,libc_tolower,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e77f0,libc_toupper,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e7810,libc_setlocale_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e79e0,libc_localeconv_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e79f0,libc_setlocale,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e7a20,libc_localeconv,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e7a48,libc_memchr,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e7b38,libm_floor,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001e7d28,libm_ieee754_fmod,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001e8960,libc_close_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e89b8,libc_fstat_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e8a18,libc_lseek_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e8a78,libc_open_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001E8AD8,libc_read_r,libc,confirmed,"newlib _read_r: clears errno, read(), copies errno"
+0x001e8b38,libc_sbrk_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001E8B98,libc_write_r,libc,confirmed,"newlib _write_r: clears errno, write(), copies errno"
+0x001e8bf8,libc_fflush,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e8d60,libc_sfmoreglue,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e8dd8,libc_sfp,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e8eb8,libc_sinit,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001e8f90,libc_sflags,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x001E9038,libc_Balloc,libc,confirmed,called with k = log2 of the word count by s2b
+0x001e90e0,libc_Bfree,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001E9118,libc_multadd,libc,confirmed,"called with (b, 10, digit) by s2b"
+0x001E9220,libc_s2b,libc,confirmed,"base 10^9 chunks, multadd(b, 10, digit)"
+0x001e94a0,libc_i2b,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e94d8,libc_multiply,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e96e0,libc_pow5mult,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e97e0,libc_lshift,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e99a0,libc_mdiff,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e9b30,libc_ulp,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e9bf8,libc_b2d,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e9d90,libc_d2b,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e9f10,libc_ratio,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001e9fd0,libc_mprec_log10,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001ea750,libm_acos,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001ee550,libm_isnan,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001ee5b0,libm_scalbn,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001ee768,libm_fabsf,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001ee870,libm_scalbnf,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001ee9d0,libm_copysign,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001eea18,libm_copysignf,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x001eea48,istream_ctor,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eeb30,libio_skip_ws,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eeb98,istream_get_char,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eec58,istream_peek,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eed10,istream_ignore,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eee18,istream_read,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eeee0,istream_sync,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eef48,istream_seekg_pos,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eef98,istream_seekg_off,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eefe8,istream_tellg,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef040,istream_rs_char,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef100,istream_rs_string,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef260,libio_read_int,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef500,istream_rs_int16_a,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef560,istream_rs_int16_b,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef5c0,istream_rs_int32_a,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef620,istream_rs_int32_b,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef680,istream_rs_int64_a,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef6e0,istream_rs_int64_b,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef740,istream_rs_int64_c,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef7a0,istream_rs_int64_d,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef800,istream_rs_bool,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef860,istream_rs_long_double,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef908,istream_rs_double,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001ef9a8,istream_rs_float,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001efa48,istream_rs_streambuf,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001efb38,ostream_ls_char,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001efbe8,libio_write_int,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001eff88,ostream_ls_int,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0028,ostream_ls_uint,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f00a0,ostream_ls_int64_a,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0130,ostream_ls_uint64_a,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f01a0,ostream_ls_int64_b,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0230,ostream_ls_uint64_b,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f02a0,ostream_ls_double,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f03b8,ostream_ls_string,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0538,ostream_ls_streambuf,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0618,ostream_ctor,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f06f8,ostream_seekp_pos,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0748,ostream_seekp_off,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0798,ostream_tellp,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f07f0,ostream_flush,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0848,libio_flush,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0868,libio_ws,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0920,istream_skip_ws,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0988,libio_ends,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f09c0,libio_endl,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0a18,ostream_write,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0ad0,ostream_do_osfx,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f0b38,iostream_ctor,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001F0D30,libio_oct,libc,confirmed,sets the octal base flag (0x20) and clears the other base flags of a stream
+0x001F0D50,libio_hex,libc,confirmed,sets the hex base flag (0x40) and clears the other base flags of a stream
+0x001F0D70,libio_dec,libc,confirmed,sets the decimal base flag (0x10) and clears the other base flags of a stream
+0x001F0DB0,typeinfo__IO_ostream_withassign,c++,confirmed,"returns the RTTI record named ""22_IO_ostream_withassign"""
+0x001f0e08,libio_ostream_withassign_dtor,libc,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001F0F08,typeinfo__IO_istream_withassign,c++,confirmed,"returns the RTTI record named ""22_IO_istream_withassign"""
+0x001f0f60,libio_istream_withassign_dtor,libc,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001F1160,typeinfo_iostream,c++,confirmed,"returns the RTTI record named ""8iostream"""
+0x001f11c0,iostream_dtor,libc,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001F18C8,typeinfo_istream,c++,confirmed,"returns the RTTI record named ""7istream"""
+0x001f1920,istream_dtor,libc,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001F1D68,typeinfo_ostream,c++,confirmed,"returns the RTTI record named ""7ostream"""
+0x001f1dc0,ostream_dtor,libc,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001f1e60,istream_getline,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f1fe8,istream_get_string,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f20f8,libio_sb_readline,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f2238,istream_gets,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f2350,istream_scan,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f2408,istream_vscan,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f24b8,streambuf_vscan,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f2500,streambuf_scan,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f25b8,streambuf_un_link,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f25d8,streambuf_link_in,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f25f8,streambuf_switch_to_get_mode,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2618,streambuf_free_backup_area,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2660,streambuf_underflow,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2668,streambuf_uflow,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2688,streambuf_overflow,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2690,streambuf_xsputn,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f26c0,streambuf_xsgetn,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f26f0,streambuf_ignore,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2778,streambuf_sync,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2780,streambuf_pbackfail,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f27a0,streambuf_setbuf,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2880,streambuf_seekpos,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f28b0,streambuf_sseekpos,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f28d0,streambuf_setb,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f28f0,streambuf_doallocate,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2910,streambuf_doallocbuf,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2930,streambuf_ctor,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2968,streambuf_dtor,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f29c0,streambuf_seekoff,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f29c8,streambuf_sseekoff,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f29e8,streambuf_sputbackc,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2a08,streambuf_sungetc,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001F2A28,libio_streambuf_get_column,data,confirmed,"column from the stored column (+72) and the put area, via adjust_column"
+0x001f2a78,streambuf_flush_all,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2a98,streambuf_flush_all_linebuffered,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2ab8,streambuf_sys_stat,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2ae0,streambuf_sys_read,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2ae8,streambuf_sys_write,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2af0,streambuf_sys_seek,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2af8,streambuf_sys_close,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2b00,streammarker_ctor,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2b28,streammarker_dtor,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2b70,streammarker_delta_to,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2b90,streammarker_delta,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2bb0,streambuf_seekmark,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001f2bd0,streambuf_unsave_markers,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001F2BF0,libio_stream_is_readable,libc,confirmed,stream buffer flag 4 (_IO_NO_READS) is clear
+0x001F2C08,libio_stream_is_writable,libc,confirmed,stream buffer flag 8 (_IO_NO_WRITES) is clear
+0x001F2C48,libio_cleanup_dtor,libc,confirmed,1st entry of the static destructor list at 0x3e2a40; only jumps to libio_cleanup
+0x001f2c68,libio_static_init_empty,libc,confirmed,"third entry of the 5-entry constructor list at 0x3e2a24; the body is a lone jr ra, between the streambuf.cc wrappers"
+0x001f2c70,ios_dtor,libc,confirmed,streambuf.cc wrapper around the matching _IO_ function or slot of the streambuf vtable 0x3ebe4c
+0x001F2D30,libio_ios_init,libc,confirmed,"sets buffer, tied stream, fill ' ', flags skipws|dec, precision 6, width 0"
+0x001F2E28,libio_filebuf_is_open,libc,confirmed,file number (+56) is not negative
+0x001F2E38,typeinfo_filebuf,c++,confirmed,"returns the RTTI record named ""7filebuf"""
+0x001F3038,libio_streambuf_out_waiting,libc,confirmed,write pointer minus write base
+0x001F3048,libio_streambuf_in_avail,libc,confirmed,read end minus read pointer
+0x001F3120,libio_streambuf_linebuffered,libc,confirmed,flag 0x200 (_IO_LINE_BUF)
+0x001F3130,libio_streambuf_unbuffered,libc,confirmed,flag 2 (_IO_UNBUFFERED)
+0x001F3180,libio_streambuf_currently_putting,libc,confirmed,flag 0x800 (_IO_CURRENTLY_PUTTING)
+0x001F3190,libio_streambuf_have_markers,libc,confirmed,marker list (+48) is not empty
+0x001F31A0,libio_streambuf_have_backup,libc,confirmed,save base (+36) is set
+0x001F3248,libio_streambuf_in_backup,libc,confirmed,flag 0x100 (_IO_IN_BACKUP)
+0x001F32C8,libio_streambuf_setp,libc,confirmed,"sets write base, write pointer and write end"
+0x001F32D8,libio_streambuf_pbump,libc,confirmed,moves the write pointer
+0x001F3318,libio_streambuf_xsetflags_mask,libc,confirmed,replaces the masked flag bits
+0x001F3338,libio_streambuf_xsetflags,libc,confirmed,adds flag bits
+0x001F3348,libio_streambuf_xflags,libc,confirmed,replaces the flags and returns the old ones
+0x001F3360,libio_streambuf_xput_char,libc,confirmed,stores one character at the write pointer and advances it
+0x001F3378,libio_streambuf_blen,libc,confirmed,buffer end minus buffer base
+0x001F3420,typeinfo_streambuf,c++,confirmed,"returns the RTTI record named ""9streambuf"""
+0x001F34C0,libio_ios_set_rdbuf,libc,confirmed,replaces the stream buffer; state is bad when there is none; returns the old one
+0x001F34F0,libio_ios_fail,libc,confirmed,state & (fail|bad)
+0x001F3500,libio_ios_operator_voidptr,libc,confirmed,0 when failed or bad otherwise -1
+0x001F3520,libio_ios_bad,libc,confirmed,state & 4
+0x001F3530,libio_ios_operator_not,libc,confirmed,state & (fail|bad)
+0x001F3540,libio_ios_eof,libc,confirmed,state & 1
+0x001F3550,libio_ios_good,libc,confirmed,state is 0
+0x001F3580,libio_ios_clear,libc,confirmed,sets the state and adds bad when there is no buffer
+0x001F35B8,libio_ios_unsetf,libc,confirmed,clears format flags and returns the old ones
+0x001F35D0,libio_ios_setf_mask,libc,confirmed,replaces the masked format flags and returns the old ones
+0x001F35F0,libio_ios_setf,libc,confirmed,adds format flags and returns the old ones
+0x001F3600,libio_ios_set_precision,libc,confirmed,replaces the precision (+28; 6 at init) and returns the old one
+0x001F3618,libio_ios_set_flags,libc,confirmed,replaces the format flags and returns the old ones
+0x001F3630,libio_ios_set_fill,libc,confirmed,replaces the fill character (+24; space at init) and returns the old one
+0x001F3648,libio_ios_set_tie,libc,confirmed,replaces the tied stream and returns the old one
+0x001F3660,typeinfo_ios,c++,confirmed,"returns the RTTI record named ""3ios"""
+0x001F36B0,typeinfo__ios_fields,c++,confirmed,"returns the RTTI record named ""11_ios_fields"""
+0x001F36F0,typeinfo__IO_FILE,c++,confirmed,"returns the RTTI record named ""8_IO_FILE"""
+0x001f3730,libio_un_link,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3790,libio_link_in,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f37c0,libio_least_marker,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3808,libio_switch_to_main_get_area,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3840,libio_switch_to_backup_area,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3878,libio_switch_to_get_mode,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3928,libio_free_backup_area,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3978,libio_overflow_call,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f39a0,libio_save_for_backup,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3b40,libio_underflow_call,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3c10,libio_uflow_call,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3cf0,libio_setb,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3d78,libio_doallocbuf,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3de8,libio_default_underflow,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3df0,libio_default_uflow,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3e40,libio_default_xsputn,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3f78,libio_sgetn,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f3fa0,libio_default_xsgetn,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f40b8,libio_default_setbuf,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4180,libio_default_seekpos,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f41a8,libio_default_doallocate,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f41f8,libio_init,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4240,libio_default_sync,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4248,libio_default_finish,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f42d8,libio_default_seekoff,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f42e0,libio_sputbackc,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4360,libio_sungetc,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f43d8,libio_adjust_column,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4420,libio_flush_all,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f44a0,libio_flush_all_linebuffered,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4508,libio_unbuffer_write,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4568,libio_cleanup,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4588,libio_init_marker,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4600,libio_remove_marker,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4638,libio_marker_difference,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4648,libio_marker_delta,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4680,libio_seekmark,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4708,libio_unsave_markers,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f4730,libio_default_pbackfail,libc,confirmed,libio genops.cc: same order and same calls as the gcc 2.95 source; reached through the streambuf wrappers
+0x001f48a0,libio_vfscanf,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f5618,libio_vfscanf_sccl,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f5720,libio_padn,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f5838,libio_getline,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f5858,libio_getline_info,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f59f0,libio_seekoff,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f5a90,libio_seekpos,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f60b0,libio_ungetc,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f60e0,libio_getc,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f6128,libio_putc,libc,confirmed,"libio iostream.cc/isgetline.cc/isscan.cc: calls, vtables, formats and operand width read in the disassembly, in source order"
+0x001f6178,filebuf_init,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6198,filebuf_ctor,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6208,filebuf_ctor_fd,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6290,filebuf_ctor_fd_buf,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6340,filebuf_dtor,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f63c0,filebuf_open_mode,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6520,filebuf_open,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6540,filebuf_attach,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6560,filebuf_setbuf,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6580,filebuf_doallocate,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f65a0,filebuf_overflow,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f65c0,filebuf_underflow,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f65e0,filebuf_sync,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6600,filebuf_seekoff,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6620,filebuf_close,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6650,filebuf_sys_read,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6670,filebuf_sys_seek,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6690,filebuf_sys_write,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f66b0,filebuf_sys_stat,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f66d0,filebuf_sys_close,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f66f0,filebuf_xsputn,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f6720,filebuf_xsgetn,libc,confirmed,slot of the filebuf vtable 0x3ebdbc or filebuf.cc wrapper around the matching _IO_file_ function
+0x001f69d8,libio_file_doallocate,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001F6BB8,libc_Balloc_2,libc,confirmed,the allocation mult makes
+0x001f6c30,libio_multadd,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f6d00,libio_s2b,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001F6FB8,libc_mult_2,libc,confirmed,"swaps by word count, allocates, multiplies two big integers"
+0x001f71f0,libio_pow5mult,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f7268,libio_lshift,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f7450,libio_mdiff,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f75e0,libio_ulp,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f7678,libio_b2d,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f77a8,libio_d2b,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f7918,libio_ratio,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f79e8,libio_strtod,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f8b58,libio_dtoa,libc,confirmed,"mprec.c order and calls (Balloc, multadd, hi0bits, lo0bits, dpmul, dpdiv) identical to the source"
+0x001f9d18,libio_file_init,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001f9d58,libio_file_close_it,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001f9e28,libio_file_finish,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001f9e90,libio_file_fopen,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001f9ff8,libio_file_attach,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa090,libio_file_setbuf,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa0e0,libio_do_write,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa200,libio_file_underflow,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa330,libio_file_overflow,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa4a8,libio_file_sync,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa560,libio_file_seekoff,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa890,libio_file_read,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa8b8,libio_file_seek,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa8d8,libio_file_stat,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa8f8,libio_file_close,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa918,libio_file_write,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001fa9c8,libio_file_xsputn,libc,confirmed,libio fileops.c: same order and calls as the source; target of the filebuf wrapper
+0x001faba0,stdiobuf_ctor,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fac30,stdiobuf_dtor,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fac88,stdiobuf_sys_read,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fad20,stdiobuf_sys_write,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fad80,stdiobuf_sys_seek,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fada0,stdiobuf_sys_close,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fadd0,stdiobuf_sync,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fae30,stdiobuf_overflow,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001fae80,stdiobuf_xsputn,libc,confirmed,slot of the stdiobuf vtable 0x3ec67c with the stdio call the source makes
+0x001FB118,typeinfo_ostdiostream,c++,confirmed,"returns the RTTI record named ""12ostdiostream"""
+0x001fb170,ostdiostream_dtor,libc,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001FB430,typeinfo_istdiostream,c++,confirmed,"returns the RTTI record named ""12istdiostream"""
+0x001fb488,istdiostream_dtor,libc,confirmed,destructor slot beside the typeinfo function in this class vtable
+0x001FB590,typeinfo_stdiobuf,c++,confirmed,"returns the RTTI record named ""8stdiobuf"""
+0x001FB650,CheckAudioModules,audio,confirmed,"prints ""[CheckAudioModule] sio2man.irx not loaded"""
+0x001FB6A8,ZenCheckHddModule,audio,confirmed,"prints ""[zenCheckHDDModule]"" messages"
+0x001FB7F0,zenRPC_StartCmd,audio,confirmed,its log messages are tagged [zenRPC_StartCmd]
+0x001FB890,zenRPC_NBAddString,audio,confirmed,its log messages are tagged [zenRPC_NBAddString]
+0x001FB938,zenRPC_NBAddData32,audio,confirmed,its log messages are tagged [zenRPC_NBAddData32]
+0x001FBD88,SOUND_GetMSHInfo,audio,confirmed,error string contains its name
+0x001FBEE8,zenRPC_Send,audio,confirmed,its log messages are tagged [zenRPC_Send]
+0x001FC068,ZenAudio_Create,audio,confirmed,its log messages are tagged [ZenAudio_Create]
+0x001FC5A0,ZenAudio_Destroy,audio,confirmed,its log messages are tagged [ZenAudio_Destroy]
+0x001FC628,ZenAudio_DoWork,audio,confirmed,its log messages are tagged [ZenAudio_DoWork]
+0x001FC7E0,ZenAudio_CreateHandle,audio,confirmed,its log messages are tagged [ZenAudio_CreateHandle]
+0x001FCA00,ZenAudio_PlayByName,audio,confirmed,its log messages are tagged [ZenAudio_PlayByName]; PlayBgm calls it with the built .XAU path
+0x001FCAF8,ZenAudio_PlayZPFByName,audio,confirmed,its log messages are tagged [ZenAudio_PlayZPFByName]
+0x001FCBF8,ZenAudio_PlayZPFByIndex,audio,confirmed,its log messages are tagged [ZenAudio_PlayZPFByIndex]
+0x001FCCF8,ZenAudio_PlayMem,audio,confirmed,its log messages are tagged [ZenAudio_PlayMem]
+0x001FCF28,ZenAudio_PlayIndexMem,audio,confirmed,its log messages are tagged [ZenAudio_PlayIndexMem]
+0x001FD0F8,ZenAudio_PlayList,audio,confirmed,its log messages are tagged [ZenAudio_PlayList]
+0x001FD1A0,ZenAudio_PlayInnerLpByName,audio,confirmed,its log messages are tagged [ZenAudio_PlayInnerLpByName]
+0x001FD270,ZenAudio_SetStreamBufferSize,audio,confirmed,its log messages are tagged [ZenAudio_SetStreamBufferSize]
+0x001FD2F0,ZenAudio_GetSoundStatus,audio,confirmed,its log messages are tagged [ZenAudio_GetSoundStatus]
+0x001FD3C0,ZenAudio_GetSTRError,audio,confirmed,its log messages are tagged [ZenAudio_GetSTRError]
+0x001FD418,ZenAudio_SetInnerLp,audio,confirmed,its log messages are tagged [ZenAudio_SetInnerLp]
+0x001FD4A8,ZenAudio_LinkFile,audio,confirmed,its log messages are tagged [ZenAudio_LinkFile]
+0x001FD538,ZenAudio_SetList,audio,confirmed,its log messages are tagged [ZenAudio_SetList]
+0x001FD5C8,ZenAudio_SetListLoop,audio,confirmed,its log messages are tagged [ZenAudio_SetListLoop]
+0x001FD660,ZenAudio_SetMasterVolume,audio,confirmed,its log messages are tagged [ZenAudio_SetMasterVolume]
+0x001FD738,ZenAudio_GetMasterVolume,audio,confirmed,its log messages are tagged [ZenAudio_GetMasterVolume]
+0x001FD840,ZenAudio_SetSoundVolume,audio,confirmed,its log messages are tagged [ZenAudio_SetSoundVolume]
+0x001FD978,ZenAudio_GetSoundVolume,audio,confirmed,its log messages are tagged [ZenAudio_GetSoundVolume]
+0x001FDA48,ZenAudio_GetSoundPan,audio,confirmed,its log messages are tagged [ZenAudio_GetSoundPan]
+0x001FDB98,ZenAudio_GetPan,audio,confirmed,its log messages are tagged [ZenAudio_GetPan]
+0x001FDD10,ZenAudio_GetBufferRemainBytes,audio,confirmed,its log messages are tagged [ZenAudio_GetBufferRemainBytes]
+0x001FDD68,ZenAudio_ResumeSound,audio,confirmed,its log messages are tagged [ZenAudio_ResumeSound]
+0x001FDE40,ZenAudio_PauseSound,audio,confirmed,its log messages are tagged [ZenAudio_PauseSound] including the per-handle command failure
+0x001FDEC0,ZenAudio_StopSound,audio,confirmed,its log messages are tagged [ZenAudio_StopSound]
+0x001FDF48,ZenAudio_DestroySound,audio,confirmed,its log messages are tagged [ZenAudio_DestroySound]
+0x001FE048,ZenFS_Close,audio,confirmed,its log messages are tagged [ZenFS_Close]
+0x001FE0F0,ZenFS_CloseArchive,audio,confirmed,its log messages are tagged [ZenFS_CloseArchive]
+0x001FE178,ZenFS_GetNumRead,audio,confirmed,its log messages are tagged [ZenFS_GetNumRead]
+0x001FE1D0,ZenFS_GetSize,audio,confirmed,its log messages are tagged [ZenFS_GetSize]
+0x001FE348,ZenFS_GetStatus,audio,confirmed,its log messages are tagged [ZenFS_GetStatus]
+0x001FE3A0,ZenFS_GetZPFStatus,audio,confirmed,its log messages are tagged [ZenFS_GetZPFStatus]
+0x001FE440,ZenFS_Open,audio,confirmed,its log messages are tagged [ZenFS_Open]
+0x001FE628,ZenFS_OpenArchive,audio,confirmed,its log messages are tagged [ZenFS_OpenArchive]
+0x001FE7D8,ZenFS_OpenZpfIndex,audio,confirmed,its log messages are tagged [ZenFS_OpenZpfIndex]
+0x001FE970,ZenFS_OpenZpfName,audio,confirmed,its log messages are tagged [ZenFS_OpenZpfName]
+0x001FEB30,ZenFS_ReadNW,audio,confirmed,its log messages are tagged [ZenFS_ReadNW]
+0x001FEBE8,ZenFS_WriteNw,audio,confirmed,its log messages are tagged [ZenFS_WriteNw]
+0x001FECA0,ZenFS_Seek,audio,confirmed,its log messages are tagged [ZenFS_Seek]
+0x001FED60,ZenFS_Setup,audio,confirmed,its log messages are tagged [ZenFS_Setup]
+0x001FF090,ZenFS_Stop,audio,confirmed,its log messages are tagged [ZenFS_Stop]
+0x001FF148,ZenFS_StopNW,audio,confirmed,its log messages are tagged [ZenFS_StopNW]
+0x001FF1A8,ZenFS_Tell,audio,confirmed,its log messages are tagged [ZenFS_Tell]
+0x001FF238,FioPathBaseName,file,confirmed,"end of string, back to the last slash"
+0x001FF344,PathCutLastPart,data,confirmed,ends the string at its last / (keeps the root slash)
+0x0020023C,FioFindDriver,file,confirmed,"walks the list, returns the driver whose match function accepts the path"
+0x002002C4,FioAllocDescriptor,file,confirmed,"first free of 16 descriptors, -24 (EMFILE) if none"
+0x00200364,FioFreeDescriptor,file,confirmed,"clears the in-use flag, -9 (EBADF) if not used"
+0x002003E8,FioRegisterDrivers,file,confirmed,registers all drivers
+0x00200460,FioUnregisterDrivers,file,confirmed,removes all four drivers
+0x002004AC,FioAddDriver,file,confirmed,"links a table into the driver list, -0x40A if present"
+0x0020054C,FioRemoveDriver,file,confirmed,unlinks a table from the driver list
+0x00200708,FioOpen,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200844,FioRead,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200938,FioLseek,file,confirmed,calls that slot of the driver for the path or descriptor
+0x002009FC,FioWrite,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200AF0,FioClose,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200C00,FioDopen,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200D24,FioDread,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200E18,FioDclose,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200F28,FioGetstat,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00200FB4,FioChstat,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201048,FioRename,file,confirmed,calls that slot of the driver for the path or descriptor
+0x0020128C,FioRemove,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201330,FioMkdir,file,confirmed,calls that slot of the driver for the path or descriptor
+0x002013BC,FioFormat,file,confirmed,calls that slot of the driver for the path or descriptor
+0x002015D4,FioSync,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201798,FioRemovePartition,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201824,FioFormatPartition,file,confirmed,calls that slot of the driver for the path or descriptor
+0x002018C0,FioMount,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201964,FioUmount,file,confirmed,calls that slot of the driver for the path or descriptor
+0x002019E8,FioGetPartitionZones,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201A80,FioOpenPartition,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201BBC,FioClosePartition,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201CCC,FioReadPartition,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201DC0,FioWritePartition,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00201EB4,FioLseekPartition,file,confirmed,calls that slot of the driver for the path or descriptor
+0x00203038,FioHasDriver,file,confirmed,FioFindDriver != 0
+0x00203090,FioAsyncSetRequest,file,confirmed,"stores the request code, -0x40E if one is pending"
+0x002030F8,FioAsyncPrintStackUse,file,confirmed,counts 0xF1 fill bytes of the worker stack
+0x0020319C,FioAsyncWorker,file,confirmed,"waits for a request, jumps through 0x3ee860 on its code, stores the result"
+0x00203914,FioAsyncStart,file,confirmed,creates the semaphores and the worker thread
+0x00203A7C,FioAsyncStop,file,confirmed,terminates and deletes the worker thread and semaphores
+0x00203BC0,FioAsyncWait,file,confirmed,"mode 0 waits, mode 1 polls for the result"
+0x00203E84,FioAsyncOpen,file,confirmed,posts request 0x4; the worker (jump table 0x3ee860) runs FioOpen for it
+0x00203F18,FioAsyncRead,file,confirmed,posts request 0x5; the worker (jump table 0x3ee860) runs FioRead for it
+0x00203FA0,FioAsyncLseek,file,confirmed,posts request 0x6; the worker (jump table 0x3ee860) runs FioLseek for it
+0x00204028,FioAsyncWrite,file,confirmed,posts request 0x7; the worker (jump table 0x3ee860) runs FioWrite for it
+0x002040B0,FioAsyncClose,file,confirmed,posts request 0x8; the worker (jump table 0x3ee860) runs FioClose for it
+0x00204118,FioAsyncDopen,file,confirmed,posts request 0x9; the worker (jump table 0x3ee860) runs FioDopen for it
+0x00204188,FioAsyncDread,file,confirmed,posts request 0xa; the worker (jump table 0x3ee860) runs FioDread for it
+0x00204210,FioAsyncDclose,file,confirmed,posts request 0xb; the worker (jump table 0x3ee860) runs FioDclose for it
+0x00204278,FioAsyncGetstat,file,confirmed,posts request 0xc; the worker (jump table 0x3ee860) runs FioGetstat for it
+0x002042F8,FioAsyncChstat,file,confirmed,posts request 0xd; the worker (jump table 0x3ee860) runs FioChstat for it
+0x00204388,FioAsyncRename,file,confirmed,posts request 0xe; the worker (jump table 0x3ee860) runs FioRename for it
+0x00204480,FioAsyncRemove,file,confirmed,posts request 0x10; the worker (jump table 0x3ee860) runs FioRemove for it
+0x002044F0,FioAsyncMkdir,file,confirmed,posts request 0x11; the worker (jump table 0x3ee860) runs FioMkdir for it
+0x00204570,FioAsyncFormat,file,confirmed,posts request 0x12; the worker (jump table 0x3ee860) runs FioFormat for it
+0x002046B8,FioAsyncSyncDevice,file,confirmed,posts request 0x15; the worker (jump table 0x3ee860) runs FioSync for it
+0x00204908,FioAsyncRemovePartition,file,confirmed,posts request 0x18; the worker (jump table 0x3ee860) runs FioRemovePartition for it
+0x002049B8,FioAsyncFormatPartition,file,confirmed,posts request 0x19; the worker (jump table 0x3ee860) runs FioFormatPartition for it
+0x00204A88,FioAsyncMount,file,confirmed,posts request 0x1a; the worker (jump table 0x3ee860) runs FioMount for it
+0x00204BA0,FioAsyncUmount,file,confirmed,posts request 0x1b; the worker (jump table 0x3ee860) runs FioUmount for it
+0x00204C10,FioAsyncGetPartitionZones,file,confirmed,posts request 0x1c; the worker (jump table 0x3ee860) runs FioGetPartitionZones for it
+0x00204CA0,FioAsyncOpenPartition,file,confirmed,posts request 0x1d; the worker (jump table 0x3ee860) runs FioOpenPartition for it
+0x00204DA0,FioAsyncReadPartition,file,confirmed,posts request 0x1f; the worker (jump table 0x3ee860) runs FioReadPartition for it
+0x00204E28,FioAsyncLseekPartition,file,confirmed,posts request 0x21; the worker (jump table 0x3ee860) runs FioLseekPartition for it
+0x00204EB0,FioAsyncWritePartition,file,confirmed,posts request 0x20; the worker (jump table 0x3ee860) runs FioWritePartition for it
+0x00204F38,FioAsyncClosePartition,file,confirmed,posts request 0x1e; the worker (jump table 0x3ee860) runs FioClosePartition for it
+0x0020628c,HddDriverGetInfo,sdk,confirmed,version or message string read in the disassembly
+0x00206450,HddDriver_Open,file,confirmed,slot 0x10 of the driver table; that slot is sceOpen in the other drivers or calls it
+0x00206498,HddDriver_Lseek,file,confirmed,slot 0x1c of the driver table; that slot is sceLseek in the other drivers or calls it
+0x002064E0,HddDriver_LseekPartition,file,confirmed,slot 0x80 of the driver table; that slot is sceLseekPartition in the other drivers or calls it
+0x00206528,HddDriver_Format,file,confirmed,slot 0x34 of the driver table; that slot is sceFormat in the other drivers or calls it
+0x0020656C,HddDriver_FormatPartition,file,confirmed,slot 0x68 of the driver table; that slot is sceFormatPartition in the other drivers or calls it
+0x00206790,HddDriver_OpenPartition,file,confirmed,slot 0x74 of the driver table; that slot is sceOpenPartition in the other drivers or calls it
+0x002069D8,HddDriver_RemovePartition,file,confirmed,slot 0x64 of the driver table; that slot is sceRemovePartition in the other drivers or calls it
+0x00206A74,HddDriver_GetPartitionZones,file,confirmed,slot 0x88 of the driver table; that slot is sceGetPartitionZones in the other drivers or calls it
+0x00206B00,HddDriver_Mount,file,confirmed,slot 0x70 of the driver table; that slot is sceMount in the other drivers or calls it
+0x00206C64,HddDriver_Umount,file,confirmed,slot 0x6c of the driver table; that slot is sceUmount in the other drivers or calls it
+0x00206C9C,HddDriver_Getstat,file,confirmed,slot 0x54 of the driver table; that slot is sceGetstat in the other drivers or calls it
+0x00206CDC,HddDriver_Chstat,file,confirmed,slot 0x58 of the driver table; that slot is sceChstat in the other drivers or calls it
+0x00206D24,HddDriver_Sync,file,confirmed,slot 0x44 of the driver table; that slot is sceSync in the other drivers or calls it
+0x00206D60,HddDriver_Dread,file,confirmed,slot 0x4c of the driver table; that slot is sceDread in the other drivers or calls it
+0x00206E30,HddDriver_Register,file,confirmed,"fills the table, asserts in hdddrv.c, adds it to the driver list"
+0x002070B4,HddDriver_Unregister,file,confirmed,"removes that driver table from the list, asserts in its file"
+0x00207120,AsciiToUpper,data,confirmed,"turns a-z in a string into upper case, in place"
+0x002071AC,SlashesToBackslashes,data,confirmed,replaces every / in a string by a backslash
+0x0020721C,Slots8_Alloc,data,confirmed,"takes the first unused of 8 16-byte slots, -24 if none"
+0x002072BC,Slots8_Free,data,confirmed,"releases one of 8 16-byte slots, -9 if it is not in use"
+0x002076B4,CdvdDriver_Dopen,file,confirmed,slot 0x48 of the driver table; that slot is sceDopen in the other drivers or calls it
+0x00207880,CdvdDriver_Dread,file,confirmed,slot 0x4c of the driver table; that slot is sceDread in the other drivers or calls it
+0x00207E10,CdvdDriver_Dclose,file,confirmed,slot 0x50 of the driver table; that slot is sceDclose in the other drivers or calls it
+0x00207EA0,CdvdDriver_Getstat,file,confirmed,slot 0x54 of the driver table; that slot is sceGetstat in the other drivers or calls it
+0x00207FBC,CdvdDriver_Open,file,confirmed,slot 0x10 of the driver table; that slot is sceOpen in the other drivers or calls it
+0x0020811C,CdvdDriver_Read,file,confirmed,slot 0x14 of the driver table; that slot is sceRead in the other drivers or calls it
+0x00208508,CdvdDriver_Close,file,confirmed,slot 0x20 of the driver table; that slot is sceClose in the other drivers or calls it
+0x00208540,CdvdDriver_Lseek,file,confirmed,slot 0x1c of the driver table; that slot is sceLseek in the other drivers or calls it
+0x00208E5C,CdvdDriver_Register,file,confirmed,"fills the table, asserts in cdvddrv.c, adds it to the driver list"
+0x00209000,CdvdDriver_Unregister,file,confirmed,"removes that driver table from the list, asserts in its file"
+0x0020906C,CountSlashes,data,confirmed,counts the / characters of a string
+0x002090E4,PathAfterLastSlash,data,confirmed,pointer behind the last / of a string
+0x00209174,McDriver_TranslateError,memcard,likely,"prints ""mcdrv.c: Unknown error"""
+0x00209480,Entries8_Alloc,data,confirmed,"takes the first unused of 8 88-byte entries, -24 if none"
+0x00209550,Entries8_Free,data,confirmed,"releases one of 8 88-byte entries, -9 if it is not in use"
+0x002099A8,McDriver_LoadModules,memcard,likely,loads sio2man.irx and mcman.irx (mcdrv.c)
+0x00209CB4,McDriver_UnloadModules,memcard,likely,unloads mcserv.irx and mcman.irx (mcdrv.c)
+0x0020B2DC,McDriver_Register,file,confirmed,same shape for the memory card driver table
+0x0020B49C,McDriver_Unregister,file,confirmed,"removes that driver table from the list, asserts in its file"
+0x0020b558,HostDriverGetInfo,sdk,confirmed,version or message string read in the disassembly
+0x0020B658,HostDriver_Dread,file,confirmed,slot 0x4c of the driver table; that slot is sceDread in the other drivers or calls it
+0x0020B728,HostDriver_Getstat,file,confirmed,slot 0x54 of the driver table; that slot is sceGetstat in the other drivers or calls it
+0x0020B768,HostDriver_Lseek,file,confirmed,slot 0x1c of the driver table; that slot is sceLseek in the other drivers or calls it
+0x0020B7E0,HostDriver_Open,file,confirmed,slot 0x10 of the driver table; that slot is sceOpen in the other drivers or calls it
+0x0020B944,HostDriver_Register,file,confirmed,"fills the table, asserts in hostdrv.c, adds it to the driver list"
+0x0020BB18,HostDriver_Unregister,file,confirmed,"removes that driver table from the list, asserts in its file"
+0x00233130,CountList_Next88,data,confirmed,counts the nodes of a list linked at +88
+0x00233160,CountList_Next12,data,confirmed,counts the nodes of a list linked at +12
+0x00235660,CircularList_InsertAfter,data,confirmed,links a node behind another one or to itself
+0x00264e80,GetPs2PipeById,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x0027c430,RpUserDataArrayGetName,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x0027c438,RpUserDataArrayGetFormat,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x0027C448,RpUserDataArrayGetInt,renderware,confirmed,reads an int from the array data (+12) by index; next to RpUserDataArrayGetName
+0x0027C460,RpUserDataArrayGetReal,renderware,confirmed,reads a float from the array data (+12) by index
+0x0027c478,RpUserDataArrayGetString,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x0027C490,RpUserDataArraySetInt,renderware,confirmed,stores an int into the array data (+12) by index
+0x0027C4A8,RpUserDataArraySetReal,renderware,confirmed,stores a float into the array data (+12) by index
+0x0027C590,RpUserDataGetFormatSize,renderware,confirmed,"4 for formats 1, 2 and 3, otherwise 0; next to the user data functions"
+0x0027f930,RpWorldStreamRead,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x00282630,LinkListNode_Remove,data,confirmed,unlinks a doubly linked node (+64/+68) and clears its owner (+60)
+0x00282658,LinkList_AddNode,data,confirmed,links a node (+64/+68) at the head of the list at +8 and sets its owner (+60)
+0x002857B0,RpGeometryTriangleSetVertexIndices,renderware,confirmed,stores three 16-bit vertex indices into a triangle
+0x00285850,RpGeometryTriangleGetVertexIndices,renderware,confirmed,reads three 16-bit vertex indices through optional pointers
+0x00291f48,RpWorldDestroy,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x00292dc0,RpWorldForAllClumps,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x00292fa8,RpWorldForAllLights,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x0029f660,SetDefaultMaterialPipe,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x0029f6e0,SetDefaultWorldSectorPipe,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x0029f760,SetDefaultAtomicPipe,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002A0F28,rwStreamReadChunkHeader,renderware,confirmed,"reads 12 bytes, unpacks type, length, version and build from the library id"
+0x002A1A48,rwError,renderware,confirmed,"returns the code, spills the variadic arguments"
+0x002A1B10,RwErrorSet,renderware,confirmed,"stores plugin id and code unless an error is pending, returns its argument"
+0x002A3088,RwMatrixRotateOneMinusCosineSine,renderware,confirmed,"""Invalid combination type""; axis-angle matrix from 1-cos, sin"
+0x002A3310,RwMatrixInvert,renderware,confirmed,"identity copies, orthonormal transposes, else general inverse"
+0x002A3488,RwMatrixScale,renderware,confirmed,combine ops; replace writes the diagonal
+0x002A36C8,RwMatrixTranslate,renderware,confirmed,combine ops; replace writes the position
+0x002A3888,RwEngineGetMatrixTolerances,renderware,confirmed,copies the 12 byte tolerances out
+0x002A38B8,RwEngineSetMatrixTolerances,renderware,confirmed,copies the 12 byte tolerances in
+0x002A38E8,RwMatrixSetFreeListCreateParams,renderware,confirmed,stores the two parameters rwMatrixOpen uses
+0x002A38F8,RwMatrixDestroy,renderware,confirmed,returns a matrix to the matrix free list
+0x002A3930,RwMatrixCreate,renderware,confirmed,"allocates from the matrix free list (id 0x3000D), sets identity and flags 0x20003"
+0x002A39C0,RwMatrixMultiply,renderware,confirmed,"3x3 product and translation of two matrices with VU0, ands the flags"
+0x002A3A40,RwMatrixTransform,renderware,confirmed,"""Invalid combination type""; combine ops with RwMatrixMultiply"
+0x002A3C00,RwMatrixOrthoNormalize,renderware,confirmed,"wrapper of the Gram-Schmidt routine, used by RwFrameOrthoNormalize"
+0x002A3C20,RwMatrixRotate,renderware,confirmed,"degrees to radians, normalises the axis, calls RwMatrixRotateOneMinusCosineSine"
+0x002A3D38,RwMatrixUpdate,renderware,confirmed,clears the flags 0x20003
+0x002A3D58,rwMatrixDeterminant,renderware,confirmed,triple product of the rows
+0x002A3DD8,rwMatrixNormalError,renderware,confirmed,squared row lengths minus 1
+0x002A3E80,rwMatrixOrthogonalError,renderware,confirmed,squared dot products of the rows
+0x002A3F18,rwMatrixIdentityError,renderware,confirmed,squared differences from identity
+0x002A3FE8,rwMatrixSetMultFn,renderware,confirmed,"stores the multiply function, default 0x2a20c8"
+0x002A4018,rwMatrixOpen,renderware,confirmed,"creates the matrix free list, sets up the module"
+0x002A40D0,rwMatrixClose,renderware,confirmed,destroys the matrix free list
+0x002A44A0,RwFreeListCreateAndPreallocateSpace,renderware,confirmed,"builds a free list, allocates the given number of blocks"
+0x002A4810,rwFreeListAllocReal,renderware,confirmed,"finds a clear bit in the block bitmaps, sets it, returns the entry"
+0x002A4C80,RwFreeListDestroy,renderware,confirmed,"unlinks the list, frees every block and the list"
+0x002A5090,RwFreeListForAllUsed,renderware,confirmed,calls back for every set bit of a copy of each bitmap
+0x002A5868,RwDefaultMalloc,renderware,confirmed,"only calls libc_malloc; 0x2a5330 stores it at +0x108 of 0x445cc8 with libc_free, RwDefaultRealloc and RwDefaultCalloc beside it (the RenderWare memory functions)"
+0x002A5888,RwDefaultRealloc,renderware,confirmed,only calls libc_realloc; stored at +0x110 of 0x445cc8 by 0x2a5330 beside RwDefaultMalloc
+0x002A58A8,RwDefaultCalloc,renderware,confirmed,only calls libc_calloc; stored at +0x114 of 0x445cc8 by 0x2a5330 beside RwDefaultMalloc
+0x002A5E78,RwResourcesFreeResEntry,renderware,confirmed,"calls destroyNotify, clears the owner reference, unlinks, frees"
+0x002A6020,rwStreamInitialize,renderware,confirmed,"fills a stream: type, access, data"
+0x002A6298,RwStreamRead,renderware,confirmed,"switch on stream type, reads through the file interface, errors 5 and 0x8000001A"
+0x002A6428,RwStreamWrite,renderware,confirmed,"same switch as RwStreamRead, writing"
+0x002A6620,RwStreamSkip,renderware,confirmed,"same switch, seeks; offset 0 returns at once"
+0x002A6758,RwStreamSetFreeListCreateParams,renderware,confirmed,stores the two free list parameters RwStreamModuleOpen uses
+0x002A6768,RwStreamOpen,renderware,confirmed,"allocates from the stream free list (id 0x30404), initialises it"
+0x002A6818,RwStreamClose,renderware,confirmed,"switch on stream type, closes and frees"
+0x002A6928,rwStreamModuleOpen,renderware,confirmed,creates the stream free list
+0x002A69A0,rwStreamModuleClose,renderware,confirmed,destroys the stream free list
+0x002a69f8,rwPluginRegistryReadDataChunks,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002A6B88,rwPluginRegistryAddPluginStream,renderware,confirmed,"sets read, write and size callbacks of a plugin"
+0x002A6BC8,rwPluginRegistryAddPlgnStrmAlwaysCB,renderware,confirmed,sets the always callback of a plugin
+0x002A6C00,rwPluginRegistryAddPlgnStrmRightsCB,renderware,confirmed,sets the rights callback of a plugin
+0x002A6C38,rwPluginRegistryWriteDataChunks,renderware,confirmed,"sums sizes, writes every plugin's chunk"
+0x002A6D78,rwPluginRegistrySkipDataChunks,renderware,confirmed,"finds chunk 3 (extension), skips every plugin chunk with RwStreamSkip and calls no plugin"
+0x002A6E20,rwPluginRegistryGetSize,renderware,confirmed,sums size + 12 over the plugins
+0x002A6E98,rwPluginRegistryInvokeRights,renderware,confirmed,calls the rights callback of one plugin
+0x002A7038,rwPluginRegistryAddPlugin,renderware,confirmed,the registry call behind RwFrameRegisterPlugin
+0x002A7440,rwPluginRegistryGetPluginOffset,renderware,confirmed,the registry call behind RwFrameGetPluginOffset
+0x002a7470,rwPluginRegistryInitObject,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002A7508,rwPluginRegistryDeInitObject,renderware,confirmed,calls every plugin's destructor
+0x002A7730,RwV2dLength,renderware,confirmed,square root of x*x + y*y of a two-float vector
+0x002a99c0,RwTexDictionaryStreamRead,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002AB528,Rw_CameraBeginUpdate,engine,confirmed,calls the begin-update pointer at camera +0x18 (called by BeginCameraUpdateOnce)
+0x002AB548,Rw_CameraEndUpdate,engine,confirmed,calls the end-update pointer at camera +0x1C
+0x002AB568,Rw_CameraClear,engine,confirmed,"calls the device clear function and returns the camera or 0; callers pass camera, colour, mode"
+0x002AB5A0,Rw_CameraShowRaster,engine,confirmed,shows the raster at camera +0x60 and returns the camera or 0
+0x002ab6f0,RwCameraSetProjection,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002ACA90,rwFrameCloneRecurse,renderware,confirmed,"creates a frame, copies it, clones the children"
+0x002ACBE0,rwFrameInit,renderware,confirmed,"identity matrices, empty object list, clears flags and links"
+0x002ACCB8,RwFrameForAllObjects,renderware,confirmed,calls back for every attached object
+0x002ACD30,RwFrameTranslate,renderware,confirmed,"RwMatrixTranslate on the modelling matrix, then the update of RwFrameUpdateObjects"
+0x002ACDB0,RwFrameRotate,renderware,confirmed,"RwMatrixRotate on the modelling matrix, then the same update"
+0x002ACE30,RwFrameScale,renderware,confirmed,"RwMatrixScale on the modelling matrix, then the same update"
+0x002ACEB0,RwFrameTransform,renderware,confirmed,"RwMatrixTransform on the modelling matrix, then the same update"
+0x002ACF30,RwFrameOrthoNormalize,renderware,confirmed,"RwMatrixOrthoNormalize on the modelling matrix, then the same update"
+0x002ACFB0,RwFrameSetIdentity,renderware,confirmed,"identity modelling matrix, then the same update"
+0x002AD068,RwFrameCloneHierarchy,renderware,confirmed,"clones, then sets the root of every clone"
+0x002AD130,RwFrameDestroyHierarchy,renderware,confirmed,"destroys children, plugins, dirty link and the frame"
+0x002AD1D8,RwFrameForAllChildren,renderware,confirmed,calls back for every child
+0x002AD248,RwFrameRemoveChild,renderware,confirmed,"unlinks from the parent, makes it the root of its own hierarchy"
+0x002AD340,RwFrameAddChild,renderware,confirmed,"links a child, sets roots, marks dirty"
+0x002AD450,RwFrameAddChildNoUpdate,renderware,confirmed,"links a child, sets roots, no dirty marking"
+0x002AD4D8,RwFrameGetRoot,renderware,confirmed,returns the root link
+0x002AD4E0,RwFrameGetLTM,renderware,confirmed,"synchronises if dirty, returns the LTM"
+0x002AD520,RwFrameUpdateObjects,renderware,confirmed,"adds the root to the dirty list, sets the dirty flags"
+0x002AD580,RwFrameSetFreeListCreateParams,renderware,confirmed,stores the two parameters rwFrameOpen uses
+0x002AD590,RwFrameCreate,renderware,confirmed,"allocates from the frame free list (id 0x3000E), rwFrameInit"
+0x002AD5E8,RwFrameDestroy,renderware,confirmed,"plugins, parent link, dirty link, children, free"
+0x002AD6A8,RwFrameDirty,renderware,confirmed,returns the dirty flags of the root
+0x002AD6B8,RwFrameCount,renderware,confirmed,counts the frames of a hierarchy
+0x002AD810,RwFrameRegisterPlugin,renderware,confirmed,adds a plugin to the frame registry
+0x002AD858,RwFrameGetPluginOffset,renderware,confirmed,looks a plugin up in the frame registry
+0x002AD880,RwFrameValidatePlugins,renderware,confirmed,returns TRUE
+0x002AD888,rwFrameCloneAndLinkClones,renderware,confirmed,clones without setting roots
+0x002AD8D0,rwFramePurgeClone,renderware,confirmed,sets the root of a cloned hierarchy
+0x002AD960,rwFrameClose,renderware,confirmed,destroys the frame free list
+0x002AD9C8,rwFrameOpen,renderware,confirmed,creates the frame free list
+0x002ADA50,rwSetHierarchyRoot,renderware,confirmed,sets the root link recursively
+0x002ADAA8,rwFrameDestroyRecurse,renderware,confirmed,the recursive part of RwFrameDestroyHierarchy
+0x002afc10,RwImageGetPath,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002afc28,RwImageSetPath,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002b0980,RwRasterDestroy,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002B1BD8,rwFrameSyncHierarchyLTM,renderware,confirmed,recomputes the LTMs of a dirty hierarchy
+0x002B1DF0,rwFrameSyncHierarchyLTMRecurse,renderware,confirmed,the recursive part
+0x002b3d90,RwTexDictionaryCreate,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002b3e48,RwTexDictionaryDestroy,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002b3f80,RwTextureDestroy,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002b4080,RwTexDictionaryAddTexture,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002b40d0,RwTexDictionaryRemoveTexture,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002b41f8,RwTexDictionaryGetCurrent,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002b4230,RwTexDictionaryForAllTextures,renderware,confirmed,"RenderWare 3.7: object fields, plugin registry, list links or error text read in the disassembly"
+0x002B7460,DmaQueue_Dispatch,engine,confirmed,registered with AddDmacHandler for VIF1; pops 8-byte commands (low byte = opcode) and starts VIF1/GIF DMA
+0x002B79D0,DmaQueue_VsyncHandler,engine,confirmed,"registered with AddIntcHandler for cause 2 (vblank start); swaps the display environment, then runs DmaQueue_Dispatch"
+0x002B80B8,DmaQueue_Submit,engine,confirmed,"waits until the previous queue drains, swaps the two queue buffers with interrupts off and runs DmaQueue_Dispatch"
+0x002B82D0,DmaQueue_Append,engine,confirmed,"appends one 8-byte (command, address) entry; grows the list with a 0x7F link or submits it when full"
+0x002B9728,InstallDmaQueueHandlers,graphics,confirmed,"adds the INTC and DMAC handlers of the DMA queue, enables them and the DMAC"
+0x002C4F90,FloorLog2,data,confirmed,"position of the highest set bit, -1 for zero"
+0x002E3D38,ResetVif1AndVu1,graphics,confirmed,"VIF1 FBRST, VU1 reset, resets GIF, waits for VU1"
+0x002E3DD8,GetGraphicsPathBusyBits,graphics,confirmed,"one bit each: DMA ch1, ch2, VIF1, VU1, GIF path"
+0x002EA560,switchThread,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EA580,isAudioOK,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EA5B8,startMovieThreadsAlt,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EA828,stopMovieThreadsAlt,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EA9B8,ErrMessage,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EA9E0,proceedAudio,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EAA00,runMovieLoopAlt,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EAE38,DefaultMovieControlCallback,movie,confirmed,"returns 0x7FFFFFFF, the ""no change"" code"
+0x002EAE48,SetMovieControlCallback,movie,confirmed,stores its argument in a global; the movie loop calls that pointer
+0x002EAE50,InitMoviePlayback,movie,confirmed,"creates video/audio decoders and threads, opens the file, installs INTC and DMAC handlers"
+0x002EB028,ShutdownMoviePlayback,movie,confirmed,"deletes decoders, threads and the INTC/DMAC handlers made by InitMoviePlayback"
+0x002EB0C8,RunMovieLoop,movie,confirmed,"reads, demuxes, polls the control callback, calls videoDecAbort on 1 (pause/resume on 2/0)"
+0x002EB3A8,PlayPssFile,movie,confirmed,"resets GS/DMA, then InitMoviePlayback, RunMovieLoop, ShutdownMoviePlayback"
+0x002EB6B8,strFileOpen,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EB978,strFileClose,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EB9C8,strFileRead,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EBA08,strFileRewind,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EBA98,viBuf_getFIFOindex,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EBAE0,viBuf_setD3_CHCR,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EBB50,viBuf_setD4_CHCR,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EBBC0,viBuf_setDmaTag,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EBBE8,viBufCreate,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EBCE8,viBufReset,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EBE48,viBufBeginPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EBF40,viBufEndPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EBF98,viBufAddDMA,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC1D0,viBufStopDMA,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC2D0,viBufRestartDMA,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC5E0,viBufDelete,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC650,viBufIsActive,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC690,viBufCount,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC6E0,viBufFlush,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC738,viBufModifyPts,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC898,viBufPutTs,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EC9A8,viBufGetTs,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECB50,viBuf_isInRange,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002ECB70,videoDecCreate,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECCC0,videoDecSetDecodeMode,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002ECCE0,videoDecSetStream,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECD00,videoDecBeginPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECD20,videoDecEndPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECD40,videoDecReset,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECD50,videoDecDelete,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECD90,videoDecAbort,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECDA0,videoDecGetState,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECDA8,videoDecSetState,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECDB8,videoDecPutTs,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECDF8,videoDecInputCount,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECE18,videoDecInputSpaceCount,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECE50,videoDecFlush,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECF20,videoDecIsFlushed,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECF68,videoDecMain,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ECFE0,decodeMovieBitstream,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED1C0,mpegErrorCallback,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED1E8,mpegNoDataCallback,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED228,mpegStopDmaCallback,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED250,mpegRestartDmaCallback,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED278,mpegTimestampCallback,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED2C0,videoDec_copyToTwoAreas,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED3F0,voBufCreate,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED618,voBufDelete,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED6C0,voBufReset,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED6D0,voBufIsFull,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED6E8,voBufIncCount,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED760,voBufGetData,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED7A0,voBufIsEmpty,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED7B0,voBufGetTag,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED810,voBufDecCount,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED830,audioDecCreate,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED968,audioDecDelete,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002ED9A8,audioDecPause,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDA48,audioDecResume,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDAB8,audioDecStart,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDAD8,audioDecReset,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDB20,audioDecBeginPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDBD0,audioDecEndPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDCF0,audioDecIsPreset,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDD08,audioDecSendToIOP,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EDEB8,iopGetArea,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EDF60,sendToIOP2area,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EE0A8,sendToIOP,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EE128,changeMasterVolume,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EE190,changeInputVolume,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EE1D8,initMovieDisplayPackets,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EE458,uploadMovieFrameToGs,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EE8D8,movieVblankHandler,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEA90,movieGifDmaEndHandler,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEAC8,startDisplay,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEB10,endDisplay,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEB20,moviePssVideoCallback,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEC80,moviePssAudioCallback,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EED58,moviePss_copyToTwoAreas,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002EEE88,readBufCreate,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEEE8,readBufDelete,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEF08,readBufBeginPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEF38,readBufEndPut,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEF80,readBufBeginGet,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEFC8,readBufEndGet,movie,confirmed,"matches Sony ezmpeg/playpss sample: function order, callees and strings"
+0x002EEFF0,readBufReset,movie,likely,position and callees match the ezmpeg/playpss sample; code not fully read
+0x002ef008,libc_errno,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef1d0,libc_fclose,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef288,libc_fileno,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef2e0,libc_bytecopy,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef310,libc_fread,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef428,libc_fwrite,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef4b0,libc_srget,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef500,libc_sscanf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002ef598,libc_svfscanf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f0198,libc_vsprintf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f01f0,libc_vsnprintf,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f0260,libc_strtol_r,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f0470,libc_strtol,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f04a8,libc_bzero,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f04d8,libc_index,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f04f8,libc_sfvwrite,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f08c0,libc_ungetc,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f0a58,libc_swsetup,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x002f1048,libm_acosf,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x002f1148,libm_asinf,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x002f4380,libm_isnanf,libc,confirmed,"fdlibm: bit masks, constants and error name strings in the disassembly"
+0x002f56a0,sceMpegWorkAlloc,sdk,confirmed,version or message string read in the disassembly
+0x002F98E8,MpegPrintError,movie,confirmed,"DebugPrintf(""[MPEG ERROR]%s\n"", a0); _sceMpegError calls it when no error callback is set at +0x868"
+0x002fe0c0,MpegSequenceScalableExtension,sdk,confirmed,version or message string read in the disassembly
+0x002fe0d0,MpegUnknownExtension,movie,confirmed,"its only work is passing the string ""Unknown Extension"" to _sceMpegError"
+0x002fe2c8,MpegPictureSpatialScalableExtension,movie,confirmed,"its only work is passing ""_pictureSpatialScalableExtension is not supported"" to _sceMpegError"
+0x002fe2d8,MpegPictureTemporalScalableExtension,movie,confirmed,"its only work is passing ""_pictureTemporalScalableExtension is not supported"" to _sceMpegError"
+0x003003D0,Syscall_ResetEE,kernel,confirmed,loads system call number 1 and traps
+0x00300430,Syscall_ExecPS2,kernel,confirmed,loads system call number 7 and traps
+0x00300460,Syscall_AddSbusIntcHandler,kernel,confirmed,loads system call number 10 and traps
+0x00300470,Syscall_RemoveSbusIntcHandler,kernel,confirmed,loads system call number 11 and traps
+0x00300480,Syscall_Interrupt2Iop,kernel,confirmed,loads system call number 12 and traps
+0x003004A0,Syscall_SetVCommonHandler,kernel,confirmed,loads system call number 14 and traps
+0x003004B0,Syscall_SetVInterruptHandler,kernel,confirmed,loads system call number 15 and traps
+0x00300560,Syscall_SetAlarm,kernel,confirmed,loads system call number 252 and traps
+0x00300570,Syscall_ReleaseAlarm,kernel,confirmed,loads system call number 253 and traps
+0x003005C0,Syscall_iSetAlarm,kernel,confirmed,loads system call number -254 and traps
+0x003005D0,Syscall_iReleaseAlarm,kernel,confirmed,loads system call number -255 and traps
+0x00300610,Syscall_ExitThread,kernel,confirmed,loads system call number 35 and traps
+0x00300640,Syscall_iTerminateThread,kernel,confirmed,loads system call number -38 and traps
+0x00300650,Syscall_DisableDispatchThread,kernel,confirmed,loads system call number 39 and traps
+0x00300660,Syscall_EnableDispatchThread,kernel,confirmed,loads system call number 40 and traps
+0x00300680,Syscall_iChangeThreadPriority,kernel,confirmed,loads system call number -42 and traps
+0x003006A0,Syscall_iRotateThreadReadyQueue,kernel,confirmed,loads system call number -44 and traps
+0x003006B0,Syscall_ReleaseWaitThread,kernel,confirmed,loads system call number 45 and traps
+0x003006C0,Syscall_iReleaseWaitThread,kernel,confirmed,loads system call number -46 and traps
+0x003006F0,Syscall_iReferThreadStatus,kernel,confirmed,loads system call number -49 and traps
+0x00300730,Syscall_CancelWakeupThread,kernel,confirmed,loads system call number 53 and traps
+0x00300740,Syscall_iCancelWakeupThread,kernel,confirmed,loads system call number -54 and traps
+0x00300780,Syscall_iResumeThread,kernel,confirmed,loads system call number -58 and traps
+0x003007A0,Syscall_SetupThread,kernel,confirmed,loads system call number 60 and traps
+0x003007B0,Syscall_SetupHeap,kernel,confirmed,loads system call number 61 and traps
+0x003008A0,Syscall_GetGsHParam,kernel,confirmed,loads system call number 76 and traps
+0x003008B0,Syscall_GetGsVParam,kernel,confirmed,loads system call number 77 and traps
+0x003008C0,Syscall_SetGsHParam,kernel,confirmed,loads system call number 78 and traps
+0x003008D0,Syscall_SetGsVParam,kernel,confirmed,loads system call number 79 and traps
+0x00300A20,Syscall_KSeg0,kernel,confirmed,loads system call number 96 and traps
+0x00300A30,Syscall_EnableCache,kernel,confirmed,loads system call number 97 and traps
+0x00300A40,Syscall_DisableCache,kernel,confirmed,loads system call number 98 and traps
+0x00300A50,Syscall_GetCop0,kernel,confirmed,loads system call number 99 and traps
+0x00300A70,Syscall_CpuConfig,kernel,confirmed,loads system call number 102 and traps
+0x00300A80,Syscall_iGetCop0,kernel,confirmed,loads system call number -103 and traps
+0x00300A90,Syscall_iFlushCache,kernel,confirmed,loads system call number -104 and traps
+0x00300AA0,Syscall_iCpuConfig,kernel,confirmed,loads system call number -106 and traps
+0x00300AC0,Syscall_SetCPUTimer,kernel,confirmed,loads system call number 108 and traps
+0x00300AD0,Syscall_SetOsdConfigParam2,kernel,confirmed,loads system call number 109 and traps
+0x00300AE0,Syscall_GetOsdConfigParam2,kernel,confirmed,loads system call number 110 and traps
+0x00300B10,Syscall_iGsGetIMR,kernel,confirmed,loads system call number -112 and traps
+0x00300B30,Syscall_iGsPutIMR,kernel,confirmed,loads system call number -113 and traps
+0x00300B40,Syscall_SetPgifHandler,kernel,confirmed,loads system call number 114 and traps
+0x00300B60,Syscall_SetSyscall,kernel,confirmed,loads system call number 116 and traps
+0x00300B90,Syscall_isceSifDmaStat,kernel,confirmed,loads system call number -118 and traps
+0x00300C30,Syscall_MachineType,kernel,confirmed,loads system call number 126 and traps
+0x00300ea0,libc_open_stub,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x00300ec8,libc_close_stub,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x00300ed8,libc_lseek_stub,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x00300f90,libc_isatty_stub,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x00300f98,libc_fstat_stub,libc,confirmed,"newlib source: the calls, flags and constants match (read in the disassembly)"
+0x003010D8,SyncDCache_guarded,kernel,confirmed,_sceSDC over a 64-byte aligned range with interrupts off
+0x00301218,InvalidDCache_guarded,kernel,confirmed,_sceIDC over a 64-byte aligned range with interrupts off
+0x003012C0,DisableIntc_guarded,kernel,confirmed,DisableIntc with interrupts off around it
+0x00301328,EnableIntc_guarded,kernel,confirmed,EnableIntc with interrupts off around it
+0x00301390,DisableDmac_guarded,kernel,confirmed,DisableDmac with interrupts off around it
+0x003013F8,EnableDmac_guarded,kernel,confirmed,EnableDmac with interrupts off around it
+0x00303290,DebugPrintf,kernel,confirmed,formats with interrupts off into the kernel putchar
+0x00306BC8,sceRemove_rpc,file,confirmed,path RPC with command 6 (remove)
+0x00306DA0,sceRmdir_rpc,file,confirmed,path RPC with command 8 (rmdir)
+0x00307F78,sceUmount_rpc,file,confirmed,path RPC with command 0x15 (umount)
+0x00309E38,EnableInterrupts,kernel,confirmed,returns Status.EIE and executes ei
+0x0030A6C8,SetTimer2Count,kernel,confirmed,store to T2 register 0x10001000
+0x0030A6D8,SetTimer2Mode,kernel,confirmed,store to T2 register 0x10001010
+0x0030A6E8,SetTimer2Comp,kernel,confirmed,store to T2 register 0x10001020
+0x0030B9C8,kInitFreeList64,kernel,confirmed,links 64 nodes of 16 bytes into a free list
+0x0030E058,cxx_eh_frames_register,c++,confirmed,"5th entry of the static constructor list at 0x3e2a24; calls ps2___register_frame_info_table(0x3e2a54, object 0x459e30)"
+0x0030E070,cxx_eh_frames_deregister,c++,confirmed,"2nd entry of the static destructor list at 0x3e2a40; calls ps2___deregister_frame_info(0x3e2a54), undoing cxx_eh_frames_register"
+0x0030e630,cxx_operator_new,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
