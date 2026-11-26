@@ -310,6 +310,16 @@ namespace
         g_moviePending.erase(g_moviePending.begin(), g_moviePending.begin() + static_cast<std::ptrdiff_t>(used));
     }
 
+    // A freshly reset decoder (state 0, no header bytes) owns nothing still pending: those bytes are left over from a
+    // movie that was aborted. Called before anything can be drained into the new decoder, from both the packet
+    // callback and sendToIop (the new movie's zero block arrives before its first packet). Drained into the new header,
+    // they would shift all of its sound by an odd number of bytes: loud noise until the next skip.
+    void discardStalePending(uint8_t *rdram)
+    {
+        if (rd32(rdram, kAudioDec) == 0u && rd32(rdram, kAudioDec + 0x2Cu) == 0u)
+            g_moviePending.clear();
+    }
+
     // moviePssAudioCallback(mpeg, sceMpegCbDataStr *, readBuf): the demuxer's audio packet callback. The game's version
     // drops a whole packet when the decoder is full and relies on the real library to offer it again; the runtime's
     // demuxer cannot, and a dropped packet (an odd number of PCM bytes) shifts all later audio by a byte. This keeps
@@ -321,8 +331,7 @@ namespace
         const int32_t len = static_cast<int32_t>(rd32(rdram, cb + 0xCu)) - 4;
         const uint32_t ringSize = rd32(rdram, readBuf + 0x50008u), ringEnd = readBuf + ringSize;
         std::lock_guard lock(g_movieMutex); // g_moviePending is shared with sendToIop
-        if (rd32(rdram, kAudioDec) == 0u && rd32(rdram, kAudioDec + 0x2Cu) == 0u)
-            g_moviePending.clear(); // a new movie's decoder: nothing pending belongs to it
+        discardStalePending(rdram);
         if (len > 0)
         {
             if (src >= ringEnd)
@@ -371,6 +380,7 @@ namespace
             }
         }
         std::lock_guard lock(g_movieMutex);
+        discardStalePending(rdram);
         std::memcpy(g_movieBytes.data() + dst, from, n);
         if (g_engine->pcmRingActive() && dst >= g_ringBase && dst < g_ringBase + g_ringSize)
             g_engine->pcmRingWrite(dst - g_ringBase, {from, std::min(n, g_ringBase + g_ringSize - dst)});
