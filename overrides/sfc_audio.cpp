@@ -117,6 +117,15 @@ namespace sfc::audio
 
     bool IsoReader::read(const std::string &path, std::vector<uint8_t> &out) const
     {
+        uint32_t lbn = 0, size = 0;
+        if (!locate(path, lbn, size) || !readSectors(lbn, (size + kSector - 1) / kSector * kSector, out))
+            return false;
+        out.resize(size);
+        return true;
+    }
+
+    bool IsoReader::locate(const std::string &path, uint32_t &lbnOut, uint32_t &sizeOut) const
+    {
         std::vector<uint8_t> pvd;
         if (!readSectors(16, kSector, pvd) || pvd[0] != 1 || std::memcmp(pvd.data() + 1, "CD001", 5) != 0)
             return false;
@@ -158,9 +167,8 @@ namespace sfc::audio
             if (!found)
                 return false;
         }
-        if (!readSectors(lbn, (size + kSector - 1) / kSector * kSector, out))
-            return false;
-        out.resize(size);
+        lbnOut = lbn;
+        sizeOut = size;
         return true;
     }
 

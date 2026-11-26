@@ -45,9 +45,11 @@ namespace sfc::audio
     public:
         explicit IsoReader(std::string imagePath);
         [[nodiscard]] bool read(const std::string &path, std::vector<uint8_t> &out) const;
+        // Finds a file ("\DAT\HIRO.ICO", ";1" optional, any case): its first sector and its size in bytes.
+        [[nodiscard]] bool locate(const std::string &path, uint32_t &lbn, uint32_t &size) const;
+        bool readSectors(uint32_t lbn, uint32_t bytes, std::vector<uint8_t> &out) const;
 
     private:
-        bool readSectors(uint32_t lbn, uint32_t bytes, std::vector<uint8_t> &out) const;
         std::string m_path;
     };
 
