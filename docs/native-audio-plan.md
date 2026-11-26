@@ -1,8 +1,7 @@
 # Native audio plan
 
 Goal: game sound with no PS2 emulation. No IOP CPU, no ZENXFA.IRX/LIBSD.IRX, no SPU2 registers, no SIF RPC, and no
-cdvdman. The working emulated path (IOP + SPU2 emulator, 26 Nov 2026) stays in place, selectable at run time, until
-the native path matches it. After that, its shims get removed.
+cdvdman. Done on 26 Nov 2026: the native path replaced the emulated one (IOP + SPU2 emulator), which is now removed.
 
 ## Where to cut
 
@@ -14,7 +13,7 @@ PlayBgm, StopBgm…). Below that line it is all PS2: ZenAudio packs batch comman
 The native engine replaces **ZenAudio_* on the EE side**. Every caller above that line stays as it is, so nothing
 else in the game changes.
 
-| Layer today (emulated) | Native replacement |
+| Layer before (emulated) | Native replacement |
 |---|---|
 | ZenAudio_* (EE, lifted C++) → RPC batches | `sfc::audio::Engine` with the same ZenAudio_* signatures and return values |
 | ZENXFA.IRX stream/voice manager (IOP) | Engine voice and stream manager (C++) |
@@ -53,40 +52,31 @@ else in the game changes.
    - Movie audio is on the native mixer. The `ps2_stubs::sceSdRemote` stub in Audio.cpp is only used by
      `PS2X_AUDIO=emulated`.
 
-## Status (26 Nov 2026)
+## Status (26 Nov 2026): done
 
-Steps 1–5 are done:
+All six steps are done:
 - **Contract:** `docs/native-audio-contract.md`.
 - **Engine:** `overrides/sfc_audio.{h,cpp}`. Its tests, `tools/native/audio_test.cpp`, include a bit-exact decoder
   check.
-- **Bindings:** `overrides/sfc_audio_bind.cpp`, behind `PS2X_AUDIO=native`.
-- **Parity:** same scripted run, title → battle. Every 5-second window matches the emulated path within a few
-  percent. The effects-only windows match exactly (RMS 56/156, peaks 4610 vs 4613).
+- **Bindings:** `overrides/sfc_audio_bind.cpp`, always on. It covers the ZenAudio calls and the movie player's sound
+  calls (`sendToIOP`, `sceSdRemote`, the PSS audio callback).
+- **Parity** (measured before the removal): same scripted run, title → battle. Every 5-second window matched the
+  emulated path within a few percent. The effects-only windows matched exactly (RMS 56/156, peaks 4610 vs 4613). Movie
+  sound is bit-exact against the disc.
+- **Removal:**
+  - The game's boot loader still asks for LIBSD, SDRDRV and ZENXFA. `PS2Runtime::provideIopModuleNatively` answers
+    those loads with ids from 0x100 up, without loading anything onto the IOP (log: `load-native`).
+  - The SPU2 emulator (`iop_spu2`), its IOP scheduler tick and the `audioOutput` host hook are deleted. SPU DMA is back
+    to its earlier completion (status bit and interrupt).
+  - The 0xFF "stale RAM" fill of EE-side IOP heap blocks is deleted. The `PS2X_AUDIO` switch is gone.
+  - The IOP diagnostics stay, renamed to `PS2X_IOP_TRACE` (file calls, faults, allocations).
 
 Hardware detail found along the way: the driver's voices sit at half envelope (ADSR 0x000f: the first decay step
 halves the level before the sustain check), so the engine applies ×0.5.
 
-Native audio is the default since 26 Nov 2026 (`PS2X_AUDIO=emulated` selects the IOP path). Movie audio is native
-too: `sendToIOP` and `sceSdRemote` are bound, and the engine plays the PCM ring. Reverb: the game uses none (see the
-contract), so there is nothing to add.
-
-Not done: step 6 (removal).
-
-## Compatibility shims to remove later
-
-These exist only so the emulated path works. Each is marked in its source comment:
-- `SIF.cpp`: the 0xFF fill of `sceSifAllocIopHeap` / `sceSifAllocSysMemory` blocks, needed for the ZenXFA FUN_8c18
-  slot scan.
-- `iop_memory.cpp`: the first-fit heap. Keep this one: it is correct behaviour, not a workaround.
-- `overrides/slpm_65967_override.cpp`: the sceSifFreeIopHeap/FreeSysMemory bindings, which are still unverified
-  (no frees seen yet).
-- `ps2_iop_host.cpp`: `audioOutput` drops the emulated SPU2's output under `PS2X_AUDIO=native`. Without this, its
-  silence was interleaved into the host stream.
-- IOP sysclib strtok/sprintf, sifcmd GetOtherData, the cdvdman ISO path (`PS2X_CD_IMAGE`), and the
-  `[IOP:*]`/`[SPU2:*]` traces.
-- The SPU2 emulator: movie audio no longer needs it, so it goes with the rest of the emulated path.
-- `MPEG.cpp` `sceMpegDemuxPssRing` consumes whole packets only. Keep this: it is libmpeg's behaviour, not a
-  workaround.
+Kept, because they are correct IOP behaviour rather than sound workarounds: the first-fit IOP heap, sysclib
+strtok/sprintf, sifcmd `sceSifGetOtherData`, the cdvdman ISO path (`PS2X_CD_IMAGE`, which the native engine also reads
+from), the `sceSifFreeIopHeap`/`FreeSysMemory` bindings, and `MPEG.cpp` consuming whole packets.
 
 ## Defaults chosen (change any of them)
 

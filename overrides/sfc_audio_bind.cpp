@@ -1,6 +1,6 @@
-// Native audio (default; PS2X_AUDIO=emulated turns it off): the game's ZenAudio calls go to the native engine (sfc_audio.h) instead of the PS2 sound stack
-// (ZenAudio RPC -> ZENXFA.IRX on the emulated IOP -> LIBSD -> SPU2 emulator). Contract: docs/native-audio-contract.md.
-// With PS2X_AUDIO=emulated nothing is replaced and these addresses run the game's own code. Listing them here also keeps
+// Native audio: the game's ZenAudio calls and the movie player's sound calls go to the native engine (sfc_audio.h).
+// The PS2 sound stack (ZENXFA.IRX -> LIBSD.IRX -> SPU2) is never loaded: the runtime answers those module loads itself.
+// Contract: docs/native-audio-contract.md. Listing these addresses here also keeps
 // them out of the lifter (tools/native/lift.py claims every address in overrides/*.cpp), so every caller dispatches
 // through the runtime and reaches whichever version is bound.
 #include "sfc_audio.h"
@@ -505,9 +505,9 @@ namespace
 
 void registerSfcAudio(PS2Runtime &runtime)
 {
-    const char *mode = std::getenv("PS2X_AUDIO");
-    if (mode && std::strcmp(mode, "emulated") == 0)
-        return;
+    // LoadIopModules (0x115400) still asks for the sound driver modules; nothing of them is needed any more.
+    for (const char *module : {"LIBSD.IRX", "SDRDRV.IRX", "ZENXFA.IRX"})
+        runtime.provideIopModuleNatively(module);
     const auto &paths = PS2Runtime::getIoPaths();
     if (!paths.cdImage.empty())
         g_iso = std::make_unique<sfc::audio::IsoReader>(paths.cdImage.string());
