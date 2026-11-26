@@ -1,0 +1,18 @@
+# Game data and dumps (copyrighted; never commit)
+/disc/
+/iso/
+*.iso
+/ghidra/
+# Saves, run output, generated code
+/mc0/
+/mc1/
+/runs/
+/recomp/
+/overrides/native_auto/
+/overrides/clean/
+# Separate repositories / third-party checkouts
+/PS2Recomp/
+/deps/
+# Scratch
+/only
+__pycache__/
