@@ -59,7 +59,7 @@ def id_names(text):
     for line in text.split('\r\n'):
         m = re.match(r'ID:\s*(\d+)\s+(\S+)\s*(.*)', line)
         if m:
-            out[int(m.group(1))] = (m.group(2), m.group(3).replace('\\n', ''))
+            out[int(m.group(1))] = (m.group(2), m.group(3).replace('\\n', '\n'))
     return out
 
 
@@ -90,7 +90,7 @@ def main():
     for line in utf16(desc.get('\\RESOURCE\\AI\\AIDESC\\ABILITY.ADF')).split('\r\n'):
         m = re.match(r'ID:\s*(\d+)\s+(\S+)\s+(\S+)\s*(.*)', line)
         if m:
-            abilities[int(m.group(1))] = (m.group(2), m.group(3), m.group(4).replace('\\n', ' '))
+            abilities[int(m.group(1))] = (m.group(2), m.group(3), m.group(4).replace('\\n', '\n'))
     items = pack('AI/ITEM.STR')
     item_names = id_names(utf16(items.get('\\RESOURCE\\ITEM\\ITEM.IDF')))
 
