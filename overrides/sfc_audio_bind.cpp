@@ -9,6 +9,7 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "runtime/ps2_memory.h"
+#include "runtime/ps2_movie.h"
 #include "runtime/ps2_savestate.h"
 
 #include <algorithm>
@@ -70,9 +71,26 @@ namespace
         return true;
     }
 
+    // Deterministic runs (ps2_movie.h): the engine is rendered on the EE thread, a fixed number of frames per vertical
+    // blank, so voice states and the movie ring position follow guest time, and each frame's sound goes straight to the
+    // host stream (it queues; a paced run consumes it at the rate it is made). Unpaced runs are silent.
+    uint64_t framesUpTo(uint64_t tick) { return tick * sfc::audio::OutputRate * 1001u / 60000u; } // NTSC 59.94 Hz
+
+    void renderForVBlank(uint64_t tick)
+    {
+        const size_t n = static_cast<size_t>(framesUpTo(tick) - framesUpTo(tick - 1u));
+        static std::vector<int16_t> buf;
+        buf.resize(n * 2);
+        g_engine->render(buf.data(), n);
+        if (ps2x::movie::paced())
+            ps2x::host::streamPcm16(buf.data(), n);
+    }
+
     // Feeds the host audio stream in real time: 5 ms steps, rendering whatever 48 kHz frames are due.
     void startOutput()
     {
+        if (ps2x::movie::deterministic())
+            return; // renderForVBlank feeds the host instead
         static std::once_flag once;
         std::call_once(once, [] {
             std::thread([] {
@@ -513,6 +531,8 @@ void registerSfcAudio(PS2Runtime &runtime)
     if (!paths.cdImage.empty())
         g_iso = std::make_unique<sfc::audio::IsoReader>(paths.cdImage.string());
     g_engine = std::make_unique<Engine>(&loadDiscFile);
+    if (ps2x::movie::deterministic())
+        ps2x::movie::addVBlankHook(&renderForVBlank);
     ps2x::savestate::registerSection({
         "sfc.audio",
         [] { return g_engine->pcmRingActive() ? std::string("movie sound is playing") : std::string(); },

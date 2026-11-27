@@ -315,6 +315,21 @@ namespace
         g_movieSkipOriginal(rdram, ctx, runtime);
     }
 
+    // newlib rand (0x1DED28), run as the game's own code. The analyzer bound it to the runtime's libc stub, which
+    // answers with the host's std::rand(): a different sequence, a state outside guest RAM (so save states could not
+    // replay a roll) and the game's srand seed ignored. The original is the 32-bit LCG on _impure_ptr->_next
+    // (*(u32*)0x31686C + 0x58): next = next * 1103515245 + 12345, return next & 0x7FFFFFFF.
+    constexpr uint32_t kRand = 0x001DED28u;
+    constexpr uint32_t kImpurePtr = 0x0031686Cu;
+    void nativeRand(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t state = READ32(kImpurePtr) + 0x58u;
+        const uint32_t next = READ32(state) * 1103515245u + 12345u;
+        WRITE32(state, next);
+        SET_GPR_S32(ctx, 2, static_cast<int32_t>(next & 0x7FFFFFFFu));
+        returnToCaller(ctx);
+    }
+
     void applySpectralForceChronicle(PS2Runtime &runtime)
     {
         runtime.setReservedRuntimeHeap(kRuntimeHeapReserve);
@@ -328,6 +343,8 @@ namespace
         }
         // sceSifStopModule(modid, args, argp, *result) matches the runtime's SifStopModule ABI.
         ps2_game_overrides::bindAddressHandler(runtime, 0x00309178u, "SifStopModule");
+        if (!runtime.replaceFunction(kRand, &nativeRand))
+            std::cerr << "[sfc-override] failed to bind rand" << std::endl;
 
         registerSfcNative(runtime);
         registerSfcAudio(runtime);

@@ -26,3 +26,4 @@ __pycache__/
 
 # Save states (F5/F7 in the game window): RAM images of the copyrighted game
 /states/
+/tas/
