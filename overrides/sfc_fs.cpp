@@ -89,6 +89,31 @@ namespace sfc::fs
         private:
             std::filesystem::path m_root;
         };
+
+        class LayeredDisc final : public Disc
+        {
+        public:
+            LayeredDisc(std::filesystem::path top, std::unique_ptr<Disc> base)
+                : m_top(std::move(top)), m_base(std::move(base))
+            {
+            }
+
+            bool find(const std::string &path, File &out) const override
+            {
+                return m_top.find(path, out) || m_base->find(path, out);
+            }
+
+            bool readSectors(const File &file, uint32_t first, uint32_t count, uint8_t *out) const override
+            {
+                // A file with a host path is read from that path, whichever layer found it.
+                return file.host.empty() ? m_base->readSectors(file, first, count, out)
+                                         : m_top.readSectors(file, first, count, out);
+            }
+
+        private:
+            DirectoryDisc m_top;
+            std::unique_ptr<Disc> m_base;
+        };
     }
 
     std::unique_ptr<Disc> Disc::image(std::string isoPath) { return std::make_unique<ImageDisc>(std::move(isoPath)); }
@@ -96,6 +121,11 @@ namespace sfc::fs
     std::unique_ptr<Disc> Disc::directory(std::filesystem::path root)
     {
         return std::make_unique<DirectoryDisc>(std::move(root));
+    }
+
+    std::unique_ptr<Disc> Disc::layered(std::filesystem::path top, std::unique_ptr<Disc> base)
+    {
+        return std::make_unique<LayeredDisc>(std::move(top), std::move(base));
     }
 
     Server::Server(std::unique_ptr<Disc> disc) : m_disc(std::move(disc)) {}

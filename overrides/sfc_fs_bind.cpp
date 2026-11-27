@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -160,14 +161,64 @@ namespace
     }
 }
 
+namespace
+{
+    std::string trim(std::string s)
+    {
+        const auto b = s.find_first_not_of(" \t\r\n");
+        const auto e = s.find_last_not_of(" \t\r\n");
+        return b == std::string::npos ? std::string{} : s.substr(b, e - b + 1);
+    }
+
+    // The language to show: PS2X_LANG, else `language = <code>` in <lang dir>/settings.ini, else Japanese ("ja",
+    // the disc as it is). The lang dir is PS2X_LANG_DIR, else "lang" next to the disc folder or image.
+    std::filesystem::path languagePack(const std::filesystem::path &discPlace, std::string &code)
+    {
+        std::filesystem::path place = discPlace;
+        if (place.filename().empty())
+            place = place.parent_path();
+        std::filesystem::path dir;
+        if (const char *d = std::getenv("PS2X_LANG_DIR"); d && *d)
+            dir = d;
+        else
+            dir = place.parent_path() / "lang";
+        if (const char *l = std::getenv("PS2X_LANG"); l && *l)
+            code = l;
+        else if (std::ifstream ini(dir / "settings.ini"); ini)
+            for (std::string line; std::getline(ini, line);)
+            {
+                line = trim(line.substr(0, line.find('#')));
+                if (const auto eq = line.find('='); eq != std::string::npos && trim(line.substr(0, eq)) == "language")
+                    code = trim(line.substr(eq + 1));
+            }
+        if (code.empty() || code == "ja")
+            return {};
+        return dir / code / "build";
+    }
+}
+
 void registerSfcFs(PS2Runtime &runtime)
 {
     // LoadIopModules (0x115400) still asks for RTFSSIOP; the server below takes its place.
     runtime.provideIopModuleNatively("RTFSSIOP.IRX");
     const auto &paths = PS2Runtime::getIoPaths();
     const bool image = !paths.cdImage.empty();
-    g_server = std::make_unique<sfc::fs::Server>(image ? sfc::fs::Disc::image(paths.cdImage.string())
-                                                       : sfc::fs::Disc::directory(paths.cdRoot));
+    auto disc = image ? sfc::fs::Disc::image(paths.cdImage.string()) : sfc::fs::Disc::directory(paths.cdRoot);
+    std::string code;
+    const std::filesystem::path pack = languagePack(image ? paths.cdImage : paths.cdRoot, code);
+    if (!pack.empty())
+    {
+        std::error_code ec;
+        if (std::filesystem::is_directory(pack, ec))
+        {
+            disc = sfc::fs::Disc::layered(pack, std::move(disc));
+            std::cerr << "[sfc-fs] language " << code << ": files from " << pack.string() << " first" << std::endl;
+        }
+        else
+            std::cerr << "[sfc-fs] language " << code << " has no build at " << pack.string()
+                      << " (run tools/lang/build.py " << code << "); showing Japanese" << std::endl;
+    }
+    g_server = std::make_unique<sfc::fs::Server>(std::move(disc));
     g_trace = std::getenv("PS2X_FS_TRACE") != nullptr;
     runtime.provideRpcServerNatively(kRtfsSid, [&runtime](uint8_t *rdram, const ps2x::iop::RpcRequest &r) {
         return serve(runtime, rdram, r);

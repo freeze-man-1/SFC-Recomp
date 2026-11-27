@@ -19,3 +19,7 @@ __pycache__/
 # Analyzer run log
 /config/analyzer/analyzer.log
 /config/analyzer/output/
+# Translation catalogs quote the game script, and builds are game files: keep them local
+/lang/template/
+/lang/*/*.po
+/lang/*/build/

@@ -3,6 +3,7 @@
 #
 # Usage: [PS2X_HOST=sdl3|raylib] [PS2X_GS=gpu|cpu] [PS2X_AUDIO_WAV=out.wav] [PS2X_FRAME_DUMP_EVERY=n pictures] tools/run_game.sh [seconds=60] [dev|release]
 # Output: runs/<timestamp>/{boot.log,frames/*.png}
+# Language: lang/settings.ini, or PS2X_LANG=en for one run (see lang/README.md).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SECS="${1:-60}"

@@ -30,6 +30,9 @@ namespace sfc::fs
 
         static std::unique_ptr<Disc> image(std::string isoPath);
         static std::unique_ptr<Disc> directory(std::filesystem::path root);
+        // Files under `top` (same layout as the disc) are served in place of the disc's; everything else comes from
+        // `base`. Used for language packs: lang/<code>/build holds the changed archives and font.
+        static std::unique_ptr<Disc> layered(std::filesystem::path top, std::unique_ptr<Disc> base);
         virtual ~Disc() = default;
 
         // path: "\DAT\HIRO.ICO" (";1" optional, any case).

@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Builds a language's game files from its catalogs.
+
+    python3 tools/lang/build.py en [--disc disc]
+
+Reads lang/<code>/<domain>.po, puts every translated entry into the game's text files and writes the changed
+archives to lang/<code>/build/JAPPACK/..., plus a font that can draw spaces inside one-word fields, at
+lang/<code>/build/RESOURCE/FONT/JAPFONT.XBF. The runtime reads files there before the disc when that language is
+chosen. Untranslated and fuzzy entries stay Japanese.
+
+Translations are checked against the font, the loaders' limits and the room the Japanese had; lines wider than
+that room are wrapped at spaces. Problems are listed; --strict makes them fatal.
+"""
+import argparse
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import catalog  # noqa: E402
+import extract  # noqa: E402
+import layout  # noqa: E402
+import strpack  # noqa: E402
+import textfile  # noqa: E402
+import xbf  # noqa: E402
+
+NBSP = 0x00a0
+
+
+def load(lang_dir):
+    """{domain: {(ctxt, msgid): msgstr}} of finished translations."""
+    out = {}
+    for domain in catalog.DOMAINS:
+        path = os.path.join(lang_dir, domain + '.po')
+        out[domain] = {}
+        if not os.path.exists(path):
+            continue
+        for e in catalog.read_po(path):
+            if e.msgstr and 'fuzzy' not in e.flags:
+                out[domain][(e.ctxt, e.msgid)] = e.msgstr
+    return out
+
+
+def check(text, msgid, ctxt, font, problems, where):
+    want = re.findall(r'\{\d+\}', msgid)
+    if sorted(re.findall(r'\{\d+\}', text)) != sorted(want):
+        problems.append('%s: needs exactly %s' % (where, ' '.join(want) or 'no {n}'))
+    missing = sorted({c for c in re.sub(r'\{\d+\}', '', text) if c not in ' \n' and font.width(c) is None})
+    if missing:
+        problems.append('%s: the font has no %s' % (where, ' '.join('%r (U+%04X)' % (c, ord(c)) for c in missing)))
+    limit = catalog.FIELD_LIMIT.get(ctxt)
+    if limit and len(text) > limit:
+        problems.append('%s: %d characters, at most %d' % (where, len(text), limit))
+    if '\t' in text:
+        problems.append('%s: tabs end the field; remove them' % where)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('code', help='language folder under lang/, e.g. en')
+    ap.add_argument('--disc', default='disc')
+    ap.add_argument('--lang', default='lang')
+    ap.add_argument('--strict', action='store_true', help='stop without writing when there are problems')
+    a = ap.parse_args()
+
+    lang_dir = os.path.join(a.lang, a.code)
+    out_dir = os.path.join(lang_dir, 'build')
+    font = xbf.read(os.path.join(a.disc, 'RESOURCE', 'FONT', 'JAPFONT.XBF'))
+    rooms = layout.rooms(extract.collect(a.disc), font)
+    trans = load(lang_dir)
+    problems, written, done, total = [], [], 0, 0
+    pack_dir = os.path.join(a.disc, 'JAPPACK')
+
+    outputs = []
+    for domain, archives in catalog.DOMAINS.items():
+        table = trans[domain]
+        seen = set()
+        for archive in archives:
+            pack, files = catalog.text_files(pack_dir, archive)
+            changed = False
+            for name, ext, data in files:
+                short = name.rsplit('\\', 1)[-1]
+
+                def translate(u):
+                    ctxt = catalog.context(name, u)
+                    key = (ctxt, u.source)
+                    where = '%s.po %s:%d %s' % (domain, short, u.line + 1, u.source.split('\n')[0][:20])
+                    t = table.get(key)
+                    if t is None:
+                        return None
+                    if key not in seen:
+                        seen.add(key)
+                        check(t, u.source, ctxt, font, problems, where)
+                    room = rooms.get((domain, ctxt))
+                    if room and ctxt not in catalog.AUTO_WRAP:
+                        if room.lines > 1:
+                            t, issues = layout.wrap(font, t, room)
+                        else:
+                            issues = ['%d px, room is %d' % (layout.width(font, t), room.width)] \
+                                if layout.width(font, t) > room.width else []
+                        problems.extend('%s: %s' % (where, i) for i in issues if key not in seen or True)
+                    return textfile.to_game(t, u)
+
+                new = textfile.rebuild(ext, data, translate)
+                if new != data:
+                    for n, line in enumerate(new.decode('utf-16-le')[1:].split('\r\n')):
+                        if len(line) > catalog.LINE_LIMIT:
+                            problems.append('%s %s:%d: line is %d characters, the game reads %d'
+                                            % (archive, short, n + 1, len(line), catalog.LINE_LIMIT))
+                    pack.set(name, new)
+                    changed = True
+            if changed:
+                outputs.append((archive, pack))
+        n = len({(catalog.context(nm, u), u.source) for arch in archives
+                 for nm, ext, d in catalog.text_files(pack_dir, arch)[1] for u in textfile.units(ext, d)})
+        done += len(seen)
+        total += n
+        print('%-10s %5d / %5d translated' % (domain, len(seen), n))
+
+    problems = list(dict.fromkeys(problems))
+    for p in problems:
+        print('problem:', p)
+    print('%d / %d entries translated, %d problems' % (done, total, len(problems)))
+    if a.strict and problems:
+        sys.exit(1)
+
+    for archive, pack in outputs:
+        path = os.path.join(out_dir, 'JAPPACK', archive)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        strpack.write(path, pack)
+        written.append(path)
+    if outputs:
+        if NBSP not in font.glyphs:
+            font.add_alias(NBSP, ' ')
+        path = os.path.join(out_dir, 'RESOURCE', 'FONT', 'JAPFONT.XBF')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        xbf.write(path, font)
+        written.append(path)
+    # Drop archives left from an earlier build that no longer differ from the disc.
+    keep = {os.path.normpath(p) for p in written}
+    for root, _, names in os.walk(os.path.join(out_dir, 'JAPPACK')):
+        for nm in names:
+            p = os.path.normpath(os.path.join(root, nm))
+            if p not in keep:
+                os.remove(p)
+                print('removed', p)
+    for p in written:
+        print('wrote', p)
+
+
+if __name__ == '__main__':
+    main()
