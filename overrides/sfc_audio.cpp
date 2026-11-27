@@ -1,6 +1,7 @@
 // Native sound engine (see sfc_audio.h). Playback mirrors what the game's sound driver made the SPU2 do: one voice per
 // channel, 12-bit pitch steps with linear interpolation, volume levels from the ZenAudio scale, no reverb.
 #include "sfc_audio.h"
+#include "runtime/ps2_savestate.h"
 
 #include <algorithm>
 #include <cctype>
@@ -428,5 +429,78 @@ namespace sfc::audio
             out[2 * f] = clamp16(((clamp16(l) * master) >> 15) + ml);
             out[2 * f + 1] = clamp16(((clamp16(r) * master) >> 15) + mr);
         }
+    }
+
+    void Engine::saveState(std::vector<uint8_t> &out) const
+    {
+        std::lock_guard lock(m_mutex);
+        ps2x::savestate::Writer w;
+        w.u32(1u); // layout version
+        w.u32(static_cast<uint32_t>(m_voices.size()));
+        for (const Voice &v : m_voices)
+        {
+            w.pod(v.used);
+            w.pod(v.state);
+            w.pod(v.loop);
+            w.u32(v.step);
+            w.u32(v.phase);
+            w.pod(v.level);
+            w.u32(static_cast<uint32_t>(v.channels.size()));
+            for (const Channel &c : v.channels)
+            {
+                w.blob(c.adpcm);
+                w.u64(c.block);
+                w.pod(c.hist1);
+                w.pod(c.hist2);
+                w.pod(c.pcm);
+                w.pod(c.index);
+                w.pod(c.prev);
+                w.pod(c.cur);
+            }
+        }
+        w.pod(m_master);
+        out.insert(out.end(), w.data().begin(), w.data().end());
+    }
+
+    bool Engine::loadState(const std::vector<uint8_t> &in)
+    {
+        ps2x::savestate::Reader r(in.data(), in.size());
+        if (r.u32() != 1u || r.u32() != MaxHandles)
+            return false;
+        std::array<Voice, MaxHandles> voices{};
+        for (Voice &v : voices)
+        {
+            r.pod(v.used);
+            r.pod(v.state);
+            r.pod(v.loop);
+            v.step = r.u32();
+            v.phase = r.u32();
+            r.pod(v.level);
+            const uint32_t channels = r.u32();
+            if (channels > 16u)
+                return false;
+            v.channels.resize(channels);
+            for (Channel &c : v.channels)
+            {
+                c.adpcm = r.blob();
+                c.block = static_cast<size_t>(r.u64());
+                r.pod(c.hist1);
+                r.pod(c.hist2);
+                r.pod(c.pcm);
+                r.pod(c.index);
+                r.pod(c.prev);
+                r.pod(c.cur);
+            }
+        }
+        const uint16_t master = r.pod<uint16_t>();
+        if (r.failed() || r.remaining() != 0)
+            return false;
+        std::lock_guard lock(m_mutex);
+        m_voices = std::move(voices);
+        m_master = master;
+        m_ring.clear();
+        m_ringFrame = m_ringUnread = 0;
+        m_ringActive = false;
+        return true;
     }
 }

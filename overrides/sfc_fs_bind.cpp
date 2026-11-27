@@ -5,6 +5,7 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "runtime/ps2_memory.h"
+#include "runtime/ps2_savestate.h"
 
 #include <algorithm>
 #include <array>
@@ -232,6 +233,23 @@ void registerSfcFs(PS2Runtime &runtime)
                       << " (run tools/lang/build.py " << code << "); showing Japanese" << std::endl;
     }
     g_server = std::make_unique<sfc::fs::Server>(std::move(disc));
+    ps2x::savestate::registerSection({
+        "sfc.fs",
+        {},
+        [](ps2x::savestate::Writer &w) {
+            w.u32(g_device);
+            g_server->saveState(w.data());
+        },
+        [](ps2x::savestate::Reader &r) {
+            const uint32_t device = r.u32();
+            std::vector<uint8_t> data(r.remaining());
+            r.bytes(data.data(), data.size());
+            if (r.failed() || !g_server->loadState(data))
+                return false;
+            g_device = device;
+            return true;
+        },
+    });
     g_trace = std::getenv("PS2X_FS_TRACE") != nullptr;
     runtime.provideRpcServerNatively(kRtfsSid, [&runtime](uint8_t *rdram, const ps2x::iop::RpcRequest &r) {
         return serve(runtime, rdram, r);

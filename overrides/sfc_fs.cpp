@@ -1,5 +1,6 @@
 #include "sfc_fs.h"
 #include "sfc_audio.h"
+#include "runtime/ps2_savestate.h"
 
 #include <algorithm>
 #include <cctype>
@@ -150,7 +151,7 @@ namespace sfc::fs
         Disc::File file;
         if (free == m_slots.end() || path.size() >= 0x200u || !m_disc || !m_disc->find(path, file))
             return -1;
-        *free = Slot{true, file, sectorsFor(file.size), 0u};
+        *free = Slot{true, file, sectorsFor(file.size), 0u, path};
         sizeBytes = file.size;
         sizeSectors = free->sectors;
         return static_cast<int32_t>(free - m_slots.begin()) + 1;
@@ -203,5 +204,47 @@ namespace sfc::fs
     {
         std::lock_guard lock(m_mutex);
         return static_cast<size_t>(std::count_if(m_slots.begin(), m_slots.end(), [](const Slot &s) { return s.used; }));
+    }
+
+    void Server::saveState(std::vector<uint8_t> &out) const
+    {
+        std::lock_guard lock(m_mutex);
+        ps2x::savestate::Writer w;
+        w.u32(static_cast<uint32_t>(m_slots.size()));
+        for (const Slot &s : m_slots)
+        {
+            w.pod(s.used);
+            w.str(s.used ? s.path : std::string());
+            w.u32(s.position);
+        }
+        out.insert(out.end(), w.data().begin(), w.data().end());
+    }
+
+    bool Server::loadState(const std::vector<uint8_t> &in)
+    {
+        ps2x::savestate::Reader r(in.data(), in.size());
+        const uint32_t count = r.u32();
+        if (count > 4096u)
+            return false;
+        std::vector<Slot> slots(count);
+        for (Slot &s : slots)
+        {
+            const bool used = r.pod<bool>();
+            const std::string path = r.str();
+            const uint32_t position = r.u32();
+            if (r.failed())
+                return false;
+            if (!used)
+                continue;
+            Disc::File file;
+            if (!m_disc || !m_disc->find(path, file))
+                return false;
+            s = Slot{true, file, sectorsFor(file.size), std::min(position, sectorsFor(file.size)), path};
+        }
+        if (r.failed() || r.remaining() != 0)
+            return false;
+        std::lock_guard lock(m_mutex);
+        m_slots = std::move(slots);
+        return true;
     }
 }

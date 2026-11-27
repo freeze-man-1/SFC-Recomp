@@ -9,6 +9,7 @@
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "runtime/ps2_memory.h"
+#include "runtime/ps2_savestate.h"
 
 #include <algorithm>
 #include <atomic>
@@ -512,6 +513,16 @@ void registerSfcAudio(PS2Runtime &runtime)
     if (!paths.cdImage.empty())
         g_iso = std::make_unique<sfc::audio::IsoReader>(paths.cdImage.string());
     g_engine = std::make_unique<Engine>(&loadDiscFile);
+    ps2x::savestate::registerSection({
+        "sfc.audio",
+        [] { return g_engine->pcmRingActive() ? std::string("movie sound is playing") : std::string(); },
+        [](ps2x::savestate::Writer &w) { g_engine->saveState(w.data()); },
+        [](ps2x::savestate::Reader &r) {
+            std::vector<uint8_t> data(r.remaining());
+            r.bytes(data.data(), data.size());
+            return g_engine->loadState(data);
+        },
+    });
     for (const Binding &b : kBindings)
         if (!runtime.replaceFunction(b.address, b.fn))
             std::cerr << "[sfc-audio] failed to bind " << b.name << std::endl;

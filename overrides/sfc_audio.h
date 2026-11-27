@@ -95,6 +95,11 @@ namespace sfc::audio
         // Mixes `frames` stereo frames (interleaved L,R) at OutputRate.
         void render(int16_t *out, size_t frames);
 
+        // Save states: every voice (its sound data, play position, state and level) and the master volume, appended
+        // to / read from a byte buffer. Movie sound is not saved: no state is taken while pcmRingActive().
+        void saveState(std::vector<uint8_t> &out) const;
+        [[nodiscard]] bool loadState(const std::vector<uint8_t> &in);
+
     private:
         struct Channel
         {

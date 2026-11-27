@@ -60,6 +60,11 @@ namespace sfc::fs
         int32_t read(int32_t fd, uint32_t sectors, std::vector<uint8_t> &out);
         [[nodiscard]] size_t openFiles() const;
 
+        // Save states: the file table by path and position (appended to / read from a byte buffer). A load opens
+        // each file again by name, so it also works after the language pack changed. False when a file is missing.
+        void saveState(std::vector<uint8_t> &out) const;
+        [[nodiscard]] bool loadState(const std::vector<uint8_t> &in);
+
     private:
         struct Slot
         {
@@ -67,6 +72,7 @@ namespace sfc::fs
             Disc::File file;
             uint32_t sectors = 0;  // file length in sectors
             uint32_t position = 0; // next sector to read
+            std::string path;      // as the game opened it
         };
         Slot *slot(int32_t fd);
 
