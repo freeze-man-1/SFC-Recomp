@@ -109,13 +109,14 @@ def _tables():
             if len(run) >= 3 and sum(x in starts for x in run) >= 2: TABLE.update(run)
             run = []
 _tables()
+SWITCH = set(leaf.switch_tables(F))   # jump-table entries leaf.switch() proves only their own computed jump reads
 for s in SEG:
     for o in range(0, s[4] - 3, 4):
         w = struct.unpack_from('<I', ELF, s[1] + o)[0]; at = s[2] + o
         if w in starts: taken.add(w)
         if not 0x100000 <= w < 0x310000 or w & 3: continue
         kind = ('code' if at < 0x30f6c0 and in_function(at) else 'vu' if 0x30f6c0 <= at < 0x3132d0 or 0x3e2af0 <= at < 0x3e2bb0 else 'except' if at in EXCEPT
-                else 'unwind' if UNWIND_START.get(w) == at else 'cfa' if at in UNWIND_DATA else 'known' if at in NOT_POINTERS else 'data')
+                else 'unwind' if UNWIND_START.get(w) == at else 'cfa' if at in UNWIND_DATA else 'known' if at in NOT_POINTERS else 'switch' if at in SWITCH else 'data')
         pointed[w].add(kind)
 ARGS = {REG[k] for k in (0, 4, 5, 6, 7, 8, 9, 10, 11, 28, 29, 31)} | {f'f{k}' for k in range(12, 20)}
 KEEP = {REG[k] for k in (*range(16, 24), 30)} | {f'f{k}' for k in range(20, 32)}
@@ -173,7 +174,7 @@ def pointed_inside(a, e):
     if NO_CATCH is None: NO_CATCH = _no_catch()
     out = []
     for x in range(a + 4, e, 4):
-        k = pointed.get(x, set()) - {'code', 'vu', 'cfa', 'known'} - ({'except'} if NO_CATCH else set())   # instructions, vector unit code, unwind data and proven non-pointers are not pointers; nor landing pads when nothing catches
+        k = pointed.get(x, set()) - {'code', 'vu', 'cfa', 'known', 'switch'} - ({'except'} if NO_CATCH else set())   # instructions, vector unit code, unwind data and proven non-pointers are not pointers; nor landing pads when nothing catches
         if k and ('except' in k or no_entry(a, e, x) is None): out.append((x, k))
     return out
 # Functions whose lui + ori/addiu values are proven numbers, not addresses.
@@ -329,7 +330,7 @@ def main():
     # nor memmove, whose port charges a byte loop 4 cycles where generated code charges 32.
     port = {int(x, 16) for x in re.findall(r'^\s*\{0x([0-9A-F]{6,8})u, &native', open(ROOT + '/overrides/sfc_native.cpp').read(), re.M)}
     port -= {int(h['address'], 16) for h in csv.DictReader(open(OUT + '/hand.tsv'), delimiter='\t')} | {0x1dc174}
-    L = [r for r in rows if (r['tier'] in ('lifted', 'clean') or (r['tier'] == 'hand' and int(r['address'], 16) in port)) and r['shape'][:1] in tuple('012')]
+    L = [r for r in rows if (r['tier'] in ('lifted', 'clean') or (r['tier'] == 'hand' and int(r['address'], 16) in port)) and r['shape'][:1] in tuple('0123')]
     for r in L:
         a = int(r['address'], 16)
         n = re.sub(r'\W', '_', r['name']); n = f'Fn_{a:06x}' if re.match('FUN_|thunk_FUN', n) else n
@@ -382,6 +383,7 @@ def main():
     todo += gone
     why = collections.Counter(r['why'] for r in todo if r['shape'][0] in '01'); why2 = collections.Counter(r['why'] for r in todo if r['shape'][0] == '2' and 'not clean' not in r['why'])
     print('callers not clean:', why2.most_common(25))
+    print('with pointer calls or jump tables:', collections.Counter(r['why'] for r in todo if r['shape'][0] == '3').most_common(12))
     os.makedirs(OUT, exist_ok=True)
     by = collections.defaultdict(list)
     for d in done: by[AREAS[bisect.bisect([x[0] for x in AREAS], d['a']) - 1][1] + (f"_{d['a'] >> 16:02x}" if d['a'] < 0x1d2350 else '')].append(d)

@@ -1230,3 +1230,4 @@ Address,Label,Category,Confidence,Evidence
 0x0030E058,cxx_eh_frames_register,c++,confirmed,"5th entry of the static constructor list at 0x3e2a24; calls ps2___register_frame_info_table(0x3e2a54, object 0x459e30)"
 0x0030E070,cxx_eh_frames_deregister,c++,confirmed,"2nd entry of the static destructor list at 0x3e2a40; calls ps2___deregister_frame_info(0x3e2a54), undoing cxx_eh_frames_register"
 0x0030e630,cxx_operator_new,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
+0x002E2CD0,CopyDbcStateName,input,likely,"copies NOLINK/STABLE/EXECCMD/ERROR from the table at 0x3e0ff0 by state 0-3 (else an empty string); sits between scePad2SetButtonOrder and sceDbcGetModVersion"

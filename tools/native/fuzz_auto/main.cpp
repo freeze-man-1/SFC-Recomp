@@ -17,6 +17,11 @@
 #include <ctime>
 #include <set>
 #include <algorithm>
+struct FzFixed { uint32_t a, w; }; static const FzFixed g_fixed[] = {
+#include "fixed.inc"
+  {0xffffffffu, 0u}};
+uint32_t g_fixedLo = g_fixed[0].a, g_fixedHi = g_fixed[sizeof g_fixed / sizeof *g_fixed - 2].a;
+const uint32_t *fzFixedWord(uint32_t a) { auto *p = std::lower_bound(std::begin(g_fixed), std::end(g_fixed), a, [](const FzFixed &f, uint32_t x) { return f.a < x; }); return p->a == a ? &p->w : nullptr; }
 static sigjmp_buf g_jmp; static volatile int g_side; static void onAlarm(int n) { siglongjmp(g_jmp, n); }
 uint64_t g_trace; uint32_t g_accesses; uint8_t g_arena[0x10000 + 16];
 uint32_t g_events; static jmp_buf g_stop; void fzEvent() { if (--g_events == 0) longjmp(g_stop, 1); }

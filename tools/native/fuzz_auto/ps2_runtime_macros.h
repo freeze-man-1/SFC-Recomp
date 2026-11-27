@@ -16,7 +16,10 @@ void fzEvent(); // stops both sides after the same number of events on inputs th
 static inline void fzLog(uint64_t k, uint32_t a, uint64_t v) { g_trace = (g_trace ^ (k + a * 0x9E3779B97F4A7C15ull + v)) * 0xD6E8FEB86659FD93ull; g_trace ^= g_trace >> 29; ++g_accesses; fzEvent(); }
 extern bool g_guided; // the guided search replaces the result of the n-th read, the same on both sides
 extern uint32_t g_reads; void fzReadHook(void *v, size_t n, uint32_t a);
-template <class T> static inline T fzRead(uint32_t a) { T v; if (auto *p = fzStack(a)) { std::memcpy(&v, p, sizeof v); return v; } std::memcpy(&v, g_arena + (a & 0xFFFFu), sizeof v); fzReadHook(&v, sizeof v, a); fzLog(sizeof(T), a, 0); return v; }
+// Jump tables (leaf.py --switch-tables): read-only words the game never writes. Clean code has them built in, so reading them is not compared.
+extern uint32_t g_fixedLo, g_fixedHi; const uint32_t *fzFixedWord(uint32_t a);
+template <class T> static inline T fzRead(uint32_t a) { T v; if (auto *p = fzStack(a)) { std::memcpy(&v, p, sizeof v); return v; }
+  if (sizeof(T) == 4 && a - g_fixedLo <= g_fixedHi - g_fixedLo) if (const uint32_t *w = fzFixedWord(a)) { std::memcpy(&v, w, 4); return v; } std::memcpy(&v, g_arena + (a & 0xFFFFu), sizeof v); fzReadHook(&v, sizeof v, a); fzLog(sizeof(T), a, 0); return v; }
 template <class T> static inline void fzWrite(uint32_t a, T v) { if (auto *p = fzStack(a)) { std::memcpy(p, &v, sizeof v); return; } uint64_t x = 0; std::memcpy(&x, &v, sizeof v); fzLog(100 + sizeof(T), a, x); std::memcpy(g_arena + (a & 0xFFFFu), &v, sizeof v); }
 #undef READ8
 #undef READ16

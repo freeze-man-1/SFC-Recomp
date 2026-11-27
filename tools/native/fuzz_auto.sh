@@ -6,6 +6,7 @@
 set -euo pipefail; export LC_ALL=C
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; RT="$ROOT/PS2Recomp/ps2xRuntime"; A="${AUTO_DIR:-$ROOT/overrides/native_auto}"; REC="${RECOMP_DIR:-$ROOT/recomp/output}"; OUT="${TMPDIR:-/tmp}/sfc-fuzz-auto"; rm -rf "$OUT"; mkdir -p "$OUT"
 CLEAN="$ROOT/overrides/clean/index.tsv"; : > "$OUT/clean_list.inc"; WRAP=()
+python3 -P "$ROOT/tools/native/leaf.py" --switch-tables > "$OUT/fixed.inc"
 if [ -z "${AUTO_DIR:-}" ] && [ -f "$CLEAN" ]; then # clean functions drop scratch registers: both sides get fixed values in them instead
   mkdir -p "$OUT/auto/native_auto"; ln -s "$ROOT/overrides/clean" "$OUT/auto/clean"; A="$OUT/auto/native_auto"; SFC_SCRUB=1 AUTO_DIR="$A" RECOMP_DIR="$REC" python3 -P "$ROOT/tools/native/lift.py" > /dev/null
   python3 -P "$ROOT/tools/native/fuzz_wrap.py" "$OUT" "$A"

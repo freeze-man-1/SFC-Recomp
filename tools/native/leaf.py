@@ -47,6 +47,49 @@ class I:
         if s.n[0] == 'b' and s.n != 'break': s.to = a + 4 + s.imm * 4
         s.branch = s.n[0] == 'b' and s.n != 'break'; s.likely = s.branch and s.n[-1] == 'l' and s.n not in ('bltzal', 'bgezal')
 
+def dest(i):
+    """The integer register an instruction writes (0: none)."""
+    if i.w >> 26 == 0: return i.rd if i.n not in ('jr', 'mult', 'multu', 'div', 'divu', 'mthi', 'mtlo', 'sync', 'syscall', 'break') else 0
+    if i.n in ('jal',): return 31
+    if i.branch or i.n in ('j', 'sb', 'sh', 'sw', 'sd', 'sq', 'sdl', 'sdr', 'swl', 'swr', 'swc1', 'sqc2', 'cache', 'pref', 'lwc1', 'lqc2'): return 0
+    if i.w >> 26 == 17: return i.rt if i.n in ('mfc1', 'cfc1') else 0
+    return i.rt
+def switch(a):
+    """The jump table a computed jump at a reads, as the compiler writes it:
+         sltiu g, x, N; ...; beq g, zero, default; [delay]; lui b, hi; sll q, x, 2; addiu b, b, lo; addu t, q, b; lw r, 0(t); jr r
+    Returns (sltiu address, sll address, lw address, table address, N), or raises No."""
+    try: lw, ad, lo, sl, hi = (I(a - k) for k in (4, 8, 12, 16, 20))
+    except No: raise No('computed jump')
+    j = I(a)
+    if not (lw.n == 'lw' and lw.rt == j.rs and lw.imm == 0 and ad.n == 'addu' and ad.rd == lw.rs and lo.n == 'addiu' and lo.rs == lo.rt
+            and sl.n == 'sll' and sl.sa == 2 and hi.n == 'lui' and hi.rt == lo.rt and {ad.rs, ad.rt} == {sl.rd, lo.rt} and sl.rd != lo.rt and sl.rt != lo.rt):
+        raise No('computed jump')
+    x = sl.rt; base = (hi.uimm << 16) + lo.imm & 0xffffffff
+    g = next((b for b in (I(a - 24), I(a - 28)) if b.n == 'beq' and b.rt == 0), None)
+    if g is None: raise No('computed jump without a bound')
+    for k in range(g.a - 4, g.a - 48, -4):   # the bound: the last write of g before the beq, with x unchanged since
+        i = I(k)
+        if i.branch or i.n in ('j', 'jal', 'jr', 'jalr'): break
+        if dest(i) == g.rs:
+            if i.n == 'sltiu' and i.rs == x and i.rt == g.rs != x and 0 < i.imm <= 1024:
+                if any(dest(I(m)) == x for m in range(k + 4, sl.a, 4) if m != g.a): break
+                return (k, sl.a, lw.a, base, i.imm)
+            break
+    raise No('computed jump without a bound')
+
+def switch_tables(F):
+    """Every jump-table word switch() proves, for functions F (start -> end): address -> the code address it holds."""
+    out = {}
+    for f, e in F.items():
+        for x in range(f, e, 4):
+            i = I(x)
+            if i.n == 'jr' and i.rs != 31:
+                try: _, _, _, tab, k = switch(x)
+                except No: continue
+                w = [word(tab + 4 * j) for j in range(k)]
+                if all(f <= y < e for y in w): out.update({tab + 4 * j: y for j, y in enumerate(w)})
+    return out
+
 # ---------------------------------------------------------------- expressions
 INTLIKE = {'i32', 'u8', 'u16', 'i8', 'i16', 'bool'}
 CPP = {'i32': 'int', 'u32': 'uint32_t', 'i64': 'int64_t', 'f32': 'Real', 'bool': 'bool', 'u8': 'int', 'u16': 'int', 'i8': 'int', 'i16': 'int'}
@@ -138,7 +181,7 @@ def float_to_bits(n):
 
 # ---------------------------------------------------------------- symbolic execution
 class Fn:
-    def __init__(s, a, end): s.a, s.end = a, end; s.budget = 0; s.partial = {}; s.ins = {}; s.wrote = set(); s.args = {}; s.ptypes = {}; s.jumps = []; s.loops = {}; s.calls = set()
+    def __init__(s, a, end): s.a, s.end = a, end; s.budget = 0; s.partial = {}; s.ins = {}; s.wrote = set(); s.args = {}; s.ptypes = {}; s.jumps = []; s.loops = {}; s.calls = set(); s.switches = {}; s.swidx = {}; s.swsll = {}; s.swlw = set()
     def at(s, a):
         if not s.a <= a < s.end: raise No('leaves the function')
         if a not in s.ins: s.ins[a] = I(a)
@@ -150,14 +193,20 @@ class Fn:
             a = todo.pop()
             if a in succ: continue
             i = s.at(a)
-            if i.n == 'jr':
-                if i.rs != 31: raise No('computed jump')
-                succ[a] = ['end']
+            if i.n == 'jr' and i.rs != 31:
+                lo, sl, lw, tab, n = switch(a); to = [word(tab + 4 * k) for k in range(n)]
+                if not all(s.a <= x < s.end and not x & 3 for x in to): raise No('jump table leaves the function')
+                if len(set(to)) > 48: raise No('switch too wide')   # each target nests one if deeper
+                s.switches[a] = (lo, sl, lw, to); s.swsll[sl] = a; s.swlw.add(lw); s.at(a + 4); succ[a] = sorted(set(to))
+            elif i.n == 'jr': succ[a] = ['end']
             elif i.n == 'jal':
                 if i.to not in CALLEES: raise No('calls something not clean')
                 s.at(a + 4); succ[a] = [a + 8]
             elif i.n == 'j' and s.a <= i.to < s.end: s.at(a + 4); succ[a] = [i.to]
-            elif i.n in ('j', 'jalr'): raise No('calls')
+            elif i.n == 'j':   # a tail call: the callee returns for this function
+                if i.to not in CALLEES: raise No('calls something not clean')
+                s.at(a + 4); succ[a] = ['end']
+            elif i.n == 'jalr': raise No('calls')
             elif i.branch:
                 if i.n.startswith(('bltza', 'bgeza')): raise No('calls')
                 t = [i.to] if i.n == 'beq' and i.rs == i.rt else [i.to, a + 8]
@@ -182,6 +231,9 @@ class Fn:
             for a in pred[todo.pop()]:
                 if a not in ok: ok.add(a); todo.append(a)
         if len(ok) != len(succ): raise No('never ends')
+        for j, (lo, sl, lw, to) in s.switches.items():   # the bound holds at the jump: nothing enters between the test and it
+            for x in range(lo + 4, j + 4, 4):
+                if x in succ and not (len(pred[x]) == 1 and pred[x][0] in (x - 4, x - 8)): raise No('jumped into a switch')
         pd = fix(order + ['end'], 'end', succ); s.ipd = {a: max(pd[a] - {a}, key=lambda x: len(pd[x])) for a in succ}
         dom = fix(sorted(succ), s.a, pred) if not pred[s.a] else fix(sorted(succ), s.a, pred)
         s.loops = {}
@@ -272,7 +324,8 @@ class Fn:
         elif n == 'lwu': raise No('lwu of a stack slot')
         elif n == 'lw': v = as32(v)
         put(i.rt, v); return True
-    def call(s, t, R, out):
+    def call(s, t, R, out, tail=False):
+        """tail: reached by a plain jump, which costs nothing more than the callee itself."""
         c = CALLEES[t]; v = []
         for r, ty in c['args']:
             x = s.get(R, r)
@@ -281,8 +334,8 @@ class Fn:
             if (ty == 'Real') != (x.t == 'f32'): raise No('argument kind')
             v.append(as32(x) if ty == 'int' else x)
         if c['mem'] and c['gp']: s.get(R, 'gp')
-        if not c['mem']: out.append(('charge',))
-        n = N('load', {'Real': 'f32', 'bool': 'bool', 'int': 'i32', 'uint32_t': 'u32', 'int64_t': 'i64', 'void': 'i32'}[c['rt']], v, op=c['name'], callee=c)
+        if not c['mem'] and not tail: out.append(('charge',))
+        n = N('load', {'Real': 'f32', 'bool': 'bool', 'int': 'i32', 'uint32_t': 'u32', 'int64_t': 'i64', 'void': 'i32'}[c['rt']], v, op=c['name'], callee=c, tail=tail)
         for r in c['wrote'] | {'ra'}: R[r] = N('undef', 'f32' if r[0] == 'f' and r[1:].isdigit() else 'i64', reg=r)
         s.wrote |= c['wrote']; s.calls.add(t)
         if c['gp']: s.usesgp = True
@@ -476,11 +529,39 @@ class Fn:
             s.budget += 1
             if s.budget > 60 + 3 * s.size: raise No('too much shared code')
             i = s.at(a)
+            if a in s.switches:   # a jump table: a chain of two-way branches on the index, one per target
+                lo, sl, lw, to = s.switches[a]; x = s.swidx.get(a)
+                if x is None: raise No('switch index unknown')
+                s.step(s.at(a + 4), R, out)
+                ks = collections.defaultdict(list)
+                for k, y in enumerate(to): ks[y].append(k)
+                arms = sorted(ks.items(), key=lambda z: (len(z[1]), z[0]))   # the target most cases share goes last, as the else
+                j = s.ipd[a]; stopAt = None if j == 'end' else j
+                def go(y, R2, o):   # the original charges nothing for a table jump, even backwards
+                    return s.run(y, R2, stopAt, o)
+                def chain(R2, o, arms):
+                    if len(arms) == 1: return go(arms[0][0], R2, o)
+                    y, K = arms[0]; c = None
+                    for k in K: e = cmp('==', x, const(k)); c = e if c is None else binop('|', c, e, 'bool')
+                    if c.kind in ('bin', 'un'): o.append(('node', c))
+                    T, F = dict(R2), dict(R2); mark = N.made
+                    return s.fork(c, T, F, [], [], lambda T, o2: go(y, T, o2), lambda F, o2: chain(F, o2, arms[1:]), mark, R2, o)
+                if not chain(R, out, arms): return False
+                a = j; continue
+            if a in s.swlw:
+                if REG[i.rt] not in SCRATCH: raise No('writes ' + REG[i.rt])
+                s.wrote.add(REG[i.rt]); R[REG[i.rt]] = N('undef', 'i64', reg=REG[i.rt]); a += 4; continue   # the table entry: only the jump uses it
+            if a in s.swsll: s.swidx[s.swsll[a]] = s.get(R, REG[i.rt])
             if i.n == 'jr':
                 Rj = dict(R); s.step(s.at(a + 4), R, out); s.restored(R)
                 if not (s.get(Rj, 'ra').kind == 'saved'): raise No('ra')
                 out.append(['ret', R.get('v0'), R.get('f0')]); return False
             if i.n == 'jal': s.step(s.at(a + 4), R, out); s.call(i.to, R, out); a += 8; continue
+            if i.n == 'j' and not s.a <= i.to < s.end:
+                Rj = dict(R); s.step(s.at(a + 4), R, out); s.restored(R)
+                if not (s.get(Rj, 'ra').kind == 'saved' and s.get(R, 'ra').kind == 'saved'): raise No('ra')
+                s.call(i.to, R, out, tail=True)
+                out.append(['ret', R.get('v0'), R.get('f0')]); return False
             if i.n == 'j':
                 s.step(s.at(a + 4), R, out)
                 if i.to <= a: out.append(('tick',))
@@ -497,45 +578,49 @@ class Fn:
                 a = i.to if c.v else a + 8; continue
             if i.to <= a: to.append(('tick',))
             j = s.ipd[a]; stopAt = None if j == 'end' else j
-            t, f = s.run(i.to, T, stopAt, to), s.run(a + 8, F, stopAt, fo)
-            pure = lambda L: all(x[0] == 'node' and x[1].kind != 'load' for x in L)
-            if not t and not f:
-                if to[-1][0] == fo[-1][0] == 'ret' and pure(to[:-1]) and pure(fo[:-1]):
-                    out += to[:-1] + fo[:-1]; r = ['ret', None, None]
-                    for k in (1, 2):
-                        x, y = to[-1][k], fo[-1][k]
-                        if x is not None or y is not None:
-                            x = x or N('undef', y.t, reg='v0'); y = y or N('undef', x.t, reg='v0'); r[k] = select(c, x, y)
-                            if r[k].kind in ('sel', 'un', 'bin'): out.append(('node', r[k]))
-                    if len(out) and any(isinstance(z, list) for z in to[:-1] + fo[:-1]): raise No('odd return')
-                    if r[1] is not None and r[2] is not None and r[1].kind == r[2].kind == 'sel': out[:] = out # both stay; the unused one is dropped later
-                    out.append(r); return False
-                out.append(['if', c, to, fo, []]); return False
-            phis = []; again = []  # again: the same value computed in both arms
-            if t and f:
-                R.clear()
-                for r in sorted(set(T) | set(F)):
-                    x, y = T.get(r) or s.get({}, r), F.get(r) or s.get({}, r)
-                    if same(x, y):
-                        R[r] = x
-                        if x is not y and x.id > mark and x.kind in ('un', 'bin') and not (pure(to) and pure(fo)):
-                            done = next((z for z in again if same(z, x)), None)
-                            if done: R[r] = done; continue
-                            if all(z.id <= mark or z.kind in ('arg', 'const') for z in x.args):
-                                R[r] = N(x.kind, x.t, x.args, op=x.op); again.append(R[r]); continue
-                            R[r] = N('phi', x.t, [x, y]); phis.append(('phi', R[r]))
-                        continue
-                    if 'undef' in (x.kind, y.kind): R[r] = N('undef', x.t, reg=r); continue
-                    try:
-                        if pure(to) and pure(fo): R[r] = select(c, x, y); phis.append(('sel', R[r])); continue
-                        R[r] = N('phi', unify(x, y), [x, y]); phis.append(('phi', R[r]))
-                    except No: R[r] = N('undef', 'i64', reg=r)
-                if pure(to) and pure(fo):
-                    out += to + fo + [('node', p[1]) for p in phis if p[1].kind in ('sel', 'un', 'bin')]
-                else: out.append(['if', c, to, fo, [p[1] for p in phis]]); out += [('node', z) for z in again]
-            else:
-                R.clear(); R.update(T if t else F); out.append(['if', c, to, fo, []])
+            if not s.fork(c, T, F, to, fo, lambda T, o: s.run(i.to, T, stopAt, o), lambda F, o: s.run(a + 8, F, stopAt, o), mark, R, out): return False
             a = j
+        return True
+    def fork(s, c, T, F, to, fo, gt, gf, mark, R, out):
+        """Both arms of a two-way branch on c, merged into R; False when every path returned."""
+        t, f = gt(T, to), gf(F, fo)
+        pure = lambda L: all(x[0] == 'node' and x[1].kind != 'load' for x in L)
+        if not t and not f:
+            if to[-1][0] == fo[-1][0] == 'ret' and pure(to[:-1]) and pure(fo[:-1]):
+                out += to[:-1] + fo[:-1]; r = ['ret', None, None]
+                for k in (1, 2):
+                    x, y = to[-1][k], fo[-1][k]
+                    if x is not None or y is not None:
+                        x = x or N('undef', y.t, reg='v0'); y = y or N('undef', x.t, reg='v0'); r[k] = select(c, x, y)
+                        if r[k].kind in ('sel', 'un', 'bin'): out.append(('node', r[k]))
+                if len(out) and any(isinstance(z, list) for z in to[:-1] + fo[:-1]): raise No('odd return')
+                if r[1] is not None and r[2] is not None and r[1].kind == r[2].kind == 'sel': out[:] = out # both stay; the unused one is dropped later
+                out.append(r); return False
+            out.append(['if', c, to, fo, []]); return False
+        phis = []; again = []  # again: the same value computed in both arms
+        if t and f:
+            R.clear()
+            for r in sorted(set(T) | set(F)):
+                x, y = T.get(r) or s.get({}, r), F.get(r) or s.get({}, r)
+                if same(x, y):
+                    R[r] = x
+                    if x is not y and x.id > mark and x.kind in ('un', 'bin') and not (pure(to) and pure(fo)):
+                        done = next((z for z in again if same(z, x)), None)
+                        if done: R[r] = done; continue
+                        if all(z.id <= mark or z.kind in ('arg', 'const') for z in x.args):
+                            R[r] = N(x.kind, x.t, x.args, op=x.op); again.append(R[r]); continue
+                        R[r] = N('phi', x.t, [x, y]); phis.append(('phi', R[r]))
+                    continue
+                if 'undef' in (x.kind, y.kind): R[r] = N('undef', x.t, reg=r); continue
+                try:
+                    if pure(to) and pure(fo): R[r] = select(c, x, y); phis.append(('sel', R[r])); continue
+                    R[r] = N('phi', unify(x, y), [x, y]); phis.append(('phi', R[r]))
+                except No: R[r] = N('undef', 'i64', reg=r)
+            if pure(to) and pure(fo):
+                out += to + fo + [('node', p[1]) for p in phis if p[1].kind in ('sel', 'un', 'bin')]
+            else: out.append(['if', c, to, fo, [p[1] for p in phis]]); out += [('node', z) for z in again]
+        else:
+            R.clear(); R.update(T if t else F); out.append(['if', c, to, fo, []])
         return True
 
 # ---------------------------------------------------------------- printing
@@ -592,7 +677,7 @@ class Printer:
         if k == 'sel':
             t = f'{s.text(n.args[0], 4)} ? {s.arm(n, 1)} : {s.arm(n, 2)}'; return f'({t})' if p > 0 else t
         if k == 'call': return f"{n.op}({', '.join(s.text(x) for x in n.args)})"
-        if k == 'load' and n.callee: return f"{n.op}({', '.join((['g.call()'] if n.callee['mem'] else []) + [s.text(x) if x.t != 'f32' or x.kind != 'const' else s.text(x) for x in n.args])})"
+        if k == 'load' and n.callee: return f"{n.op}({', '.join(([('g.tail()' if getattr(n, 'tail', False) else 'g.call()')] if n.callee['mem'] else []) + [s.text(x) if x.t != 'f32' or x.kind != 'const' else s.text(x) for x in n.args])})"
         if k == 'load': return f'g.{n.op}({s.text(n.args[0])})'
         raise No('cannot print ' + k)
     def arm(s, n, k):
@@ -892,3 +977,7 @@ def rets(L):
         if st[0] == 'ret': yield st
         elif st[0] == 'if': yield from rets(st[2]); yield from rets(st[3])
         elif st[0] == 'loop': yield from rets(st[2])
+
+if __name__ == '__main__' and sys.argv[1:] == ['--switch-tables']:   # for the fuzz: the table words, which the game never writes
+    fin = {int(r['Start'], 16): int(r['End'], 16) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv'))}
+    for a, w in sorted(switch_tables({a: e for a, e in fin.items() if a < 0x310000}).items()): print(f'{{0x{a:x}u, 0x{w:x}u}},')
