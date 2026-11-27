@@ -1230,60 +1230,60 @@ Address,Label,Category,Confidence,Evidence
 0x0030E058,cxx_eh_frames_register,c++,confirmed,"5th entry of the static constructor list at 0x3e2a24; calls ps2___register_frame_info_table(0x3e2a54, object 0x459e30)"
 0x0030E070,cxx_eh_frames_deregister,c++,confirmed,"2nd entry of the static destructor list at 0x3e2a40; calls ps2___deregister_frame_info(0x3e2a54), undoing cxx_eh_frames_register"
 0x0030e630,cxx_operator_new,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
-0x002E2CD0,CopyDbcStateName,input,likely,"copies NOLINK/STABLE/EXECCMD/ERROR from the table at 0x3e0ff0 by state 0-3 (else an empty string); sits between scePad2SetButtonOrder and sceDbcGetModVersion"
-0x00104EF8,IsBspOrDffFile,file,likely,compares the extension after the last '.' with BSP and DFF
+0x002E2CD0,CopyDbcStateName,input,likely,copies NOLINK/STABLE/EXECCMD/ERROR from the table at 0x3e0ff0 by state 0-3 (else an empty string); sits between scePad2SetButtonOrder and sceDbcGetModVersion
+0x00104EF8,LoadBspOrDffFile,file,likely,"checks the extension: .BSP goes to LoadWorldIfBsp, .DFF to LoadClumpFromDff"
 0x00104FF0,LoadWorldIfBsp,file,likely,"checks for a .BSP extension, then calls LoadWorld"
-0x00105170,IsDffFile,file,likely,compares the extension after the last '.' with DFF
+0x00105170,LoadDffFileIfDff,file,likely,"checks for a .DFF extension, then calls LoadClumpFromDff"
 0x001062C0,ReadResourceFile,file,likely,"builds a \RESOURCE path, reads it with RwStreamRead; prints ""xpfopen fail"" / ""xpXpStream fail"""
 0x00107780,LoadPackList,file,likely,"prints ""We DONT have m_pMemoryForPack"", ""FileName is too big"" and ""LST(%s) file don't have data"""
 0x00107A68,LocalizePackPath,file,likely,"rewrites \PACK to \TWPACK, \USAPACK, \FREPACK, \GERPACK, \ITAPACK by language"
 0x00107CC8,ReadPackEntryFile,file,likely,"calls SeekPackEntry then RwStreamRead; prints ""xpfopen fail"""
-0x0010D1E8,FormatRasterInfo,renderware,likely,"sprintf of *Height, *Width, *Depth, *RefCount, *Size"
+0x0010D1E8,PrintRasterInfo,renderware,likely,"formats *Height, *Width, *Depth, *RefCount, *Size and writes them out"
 0x0010D2F0,DumpCurrentTexDictionary,renderware,likely,"RwTexDictionaryForAllTextures on the current dictionary, then prints ""End"""
 0x0010E390,FindMaxUserProperty,renderware,likely,"walks frame children for the ""3dsmax User Properties"" user data array and compares strings"
-0x00112BB0,SetExtensionBmp,file,likely,strrchr for '.' and copies BMP after it
+0x00112BB0,ReadBmpByName,file,likely,"replaces the extension with BMP, then reads the image (the stream reader at 0x2a0810)"
 0x0011B4F8,SetupFileDevicePrefix,file,likely,"picks host0: or cdrom0: as the path prefix, calls FioRegisterDrivers"
 0x0011D948,MountHddPartitionsAsync,file,likely,async mount of hdd0:__common on pfs0: and hdd0:_tmp on pfs1:
 0x0011DAD8,UnmountHddPartitionsAsync,file,likely,"async unmount of pfs0: and pfs1:, then hdd0:"
 0x001232D8,ParseAflFile,data,likely,"opens \RESOURCE\AI\AIDATA\*.AFL and reads AITYPE:, BODYCOUNT: keywords"
-0x00123BA8,MakeAflFileName,data,likely,sprintf of \RESOURCE\AI\AIDATA\%s%s00%d00.AFL
-0x00123C80,MakeAflFileNameB,data,likely,same .AFL name format as MakeAflFileName
-0x001243E8,MakeAflFileNames,data,likely,"builds the 00 .AFL names for 1-, 2- and 3-digit ids"
+0x00123BA8,LoadCharacterFromAfl,data,likely,builds a \RESOURCE\AI\AIDATA\*.AFL name and calls LoadStageCharacterList
+0x00123C80,LoadCharacterFromAflB,data,likely,"same .AFL name format as LoadCharacterFromAfl, second variant"
+0x001243E8,LoadAflCharacters,data,likely,"builds the 00 .AFL names for 1-, 2- and 3-digit ids and creates each with CreateAiCharacter"
 0x0013CB30,LoadAiDescriptions,data,likely,"reads PACK\AI\AIDESC.STR and ABILITY.ADF, CHAR.ADF, SKILL.ADF"
-0x00148420,MakeStageStrPath,data,likely,sprintf of %s\PACK\STAGE\STAGESTR.STR
+0x00148420,LoadStageStrData,data,likely,"reads %s\PACK\STAGE\STAGESTR.STR and looks entries up after resetting several character tables; a loader, not just a path builder"
 0x00148670,ParseCharacterResourceNames,data,likely,"reads DFFName:, WeaponAMF:, PAFName:, FSFName: keywords"
-0x001489E0,MakeAiResourcePaths,data,likely,"builds AI\AIDATA, PACK\AI\AISTR.STR and WEAPON paths"
-0x00148C98,MakeAnimFilePath,data,likely,sprintf with \RESOURCE\ANIM\
-0x00148EA0,MakeWeaponFilePath,data,likely,sprintf with \RESOURCE\WEAPON\
-0x00148F88,MakeAiDffPath,data,likely,sprintf with \RESOURCE\AI\DFF\
+0x001489E0,LoadAiCharacterData,data,likely,"builds AI\AIDATA, PACK\AI\AISTR.STR and WEAPON paths, calls ParseMotionNames and the string-table lookups"
+0x00148C98,LoadCharacterAnimation,data,likely,builds a \RESOURCE\ANIM\ path and loads it through the string-table lookups
+0x00148EA0,LoadWeaponModel,data,likely,"builds a \RESOURCE\WEAPON\ path, then calls LoadAiDffModel"
+0x00148F88,LoadAiDffModel,data,likely,builds a \RESOURCE\AI\DFF\ path and parses/loads it
 0x00149050,LoadStageCharacterList,data,likely,"reads STAGESTR.STR and each character's DFFName/WeaponAMF/PAFName, calls ParseMotionList"
 0x00149668,LoadCharacterResources,data,likely,"reads DFFName/AMFName/FACName/WeaponDFF, calls ParseCharacterFile, ParseMotionList, CIAISoundManager_LoadASD"
 0x00149D78,LoadCharacterDffWithShadow,data,likely,"builds an AI\DFF path, calls LoadShadowModel"
 0x0014A4E8,LoadWeaponMotionList,data,likely,"builds a \RESOURCE\WEAPON path, calls ParseMotionList"
 0x0014BC90,ParseMotionNames,data,likely,reads NumOfMotion: and ANMName: keywords
-0x0014BE88,MakeAnimFileNames,data,likely,sprintf of \RESOURCE\ANIM\ names with name compares
+0x0014BE88,LoadAnimations,data,likely,builds \RESOURCE\ANIM\ names and loads each animation
 0x0014F438,ParseCameraPathFile,data,likely,"reads Name:, Camera, Frame:, Pos1:, Pos2:, Dir1: keywords"
 0x0015B508,ParseFxNumberList,effects,likely,"reads *FXNumber / *FX lines, calls SetFxSlotName"
 0x0015B640,LoadFxCseScripts,effects,likely,"opens PACK\FX\FXCSE.STR, calls OpenEffectScript per entry"
-0x0015B998,FindFxModel,effects,likely,looks a name up in PACK\FX\FXMODEL.STR
+0x0015B998,LoadFxModelByName,effects,likely,"looks a name up in PACK\FX\FXMODEL.STR, then calls LoadFxResources"
 0x0015D268,SetFxTexturePath,effects,likely,RwImageSetPath(%s\RESOURCE\FX\%s\TEXTURES\)
-0x0015D2A8,MakeFxResourcePaths,effects,likely,"sprintf of \RESOURCE\FX\%s\%s.anm, .dff and TEXTURES\"
+0x0015D2A8,LoadFxResources,effects,likely,"builds \RESOURCE\FX\%s\%s.anm, .dff and TEXTURES\ paths, then loads them"
 0x0015E468,LoadFxModel,effects,likely,"sets the \RESOURCE\FX\%s\ image path, walks frame objects"
-0x00164308,MakeAflFileNames01,data,likely,"builds the 01 .AFL names for 1-, 2- and 3-digit ids"
+0x00164308,LoadAflCharacters01,data,likely,"builds the 01 .AFL names for 1-, 2- and 3-digit ids and creates each with CreateAiCharacter"
 0x00164590,LoadInGameEffectLists,effects,likely,opens PACK\INGAME\ IGEDFF.STR and IGEAMF.STR
 0x00164810,MakeShadowDffName,data,likely,"sprintf of ""%dS.DFF"""
-0x00164878,FormatCameraDebugInfo,engine,likely,"sprintf of Name:, Pos: X Y Z, Front: X Y Z from the frame LTM"
+0x00164878,DrawCameraDebugInfo,engine,likely,"formats Name:, Pos: X Y Z, Front: X Y Z from the frame LTM and draws each line with DrawDebugText"
 0x00166E78,LoadInGameDff,data,likely,"builds \RESOURCE\INGAME\DFF\ paths, transforms frames"
 0x00167690,LoadInGameAmf,data,likely,"builds \RESOURCE\INGAME\AMF\*.AMF, calls ParseMotionList"
 0x0016C1A0,LoadSceneObjectMotions,data,likely,"builds \RESOURCE\STAGE\SCENEOBJ\AMF\ paths, calls ParseMotionList"
-0x0016C580,MakeSceneObjectDffPath,data,likely,sprintf with \RESOURCE\STAGE\SCENEOBJ\DFF\
+0x0016C580,LoadSceneObjectDff,data,likely,builds a \RESOURCE\STAGE\SCENEOBJ\DFF\ path and calls LoadDffFileIfDff
 0x0016D5A8,LoadUvAnimFile,data,likely,"opens a \RESOURCE\UVANIM\ stream, reads its chunk header"
-0x0016F550,SetParticleTexturePath,effects,likely,RwImageSetPath(\RESOURCE\PARTICLE\) and 3506800.BMP
+0x0016F550,LoadParticleTexture,effects,likely,sets the \RESOURCE\PARTICLE\ image path and loads 3506800.BMP
 0x00174EC8,LoadItemData,data,likely,"reads PACK\AI\ITEM.STR and EQUIP.ICF with ID:, ATK:, DEF: keywords"
-0x00178FF0,MakeCameraDffPath,data,likely,sprintf of \RESOURCE\CAMERA\%s%s.DFF
+0x00178FF0,LoadCameraDff,data,likely,builds \RESOURCE\CAMERA\%s%s%s.DFF and calls LoadDffFileIfDff
 0x0017A5F0,LoadDialogFile,data,likely,opens \RESOURCE\EVENT\DLG\*.DLG as wide text
 0x0017B250,LoadDialogFileB,data,likely,"opens \RESOURCE\EVENT\DLG\*.DLG as wide text, second variant"
-0x0017ABB0,MakeUnitPortraitName,ui,likely,"sprintf of UN%d.BMP, path PACK\UI\CHAR.STR"
+0x0017ABB0,LookUpUnitPortrait,ui,likely,"sprintf of UN%d.BMP, then looks it up in PACK\UI\CHAR.STR"
 0x0017EEC8,LoadBriefingContents,ui,likely,"reads PACK\UI\BRIEF.STR with ContentNum:, AI:, Audio:, BackGroundBMP:"
 0x0017F4F8,LoadUnitPortrait,ui,likely,"CHAR.STR lookup, loads \RESOURCE\UI\CHAR\UN%dA.BMP with LoadBmpTexture"
 0x001882D8,LoadHeadPortrait,ui,likely,"HEAD.STR lookup, loads \RESOURCE\UI\HEAD\UH%s.BMP"
@@ -1398,3 +1398,44 @@ Address,Label,Category,Confidence,Evidence
 0x0011FBD8,SaveData_ReadFileAsync,memcard,likely,"XfsAsyncOpen, XfsAsyncRead, XfsAsyncClose on a built path"
 0x0011B3F0,SaveData_ReadIconSysWrapper,memcard,confirmed,wrapper that only calls SaveData_ReadIconSys with its own arguments
 0x0011B410,SaveData_WriteWrapper,memcard,confirmed,wrapper that only calls SaveData_Write with its own arguments
+0x001FB5E0,ZenDebugPrintf,audio,confirmed,"vsprintf into a static buffer, then DebugPrintf of it; every ZenAudio/ZenFS error message goes through it"
+0x001FB850,zenRPC_EndCmd,audio,likely,"writes the command's length into its header, advances the buffer, counts the command; called after zenRPC_StartCmd and the zenRPC_NBAdd* calls"
+0x001FB738,zenRPC_PutU32,audio,likely,appends a 32-bit value to the command buffer as two halfwords and advances the index
+0x001FB778,zenRPC_PutString,audio,likely,copies a string into the command buffer and advances the index by its halfword length
+0x001FBA58,ZenFS_FindArchiveSlot,audio,likely,"returns the index of an archive id in the 16-entry table, -1 if absent; used by the ZPF/archive functions"
+0x001FD778,ZenVolumeToLog,audio,likely,"clamps a 0-1000 volume and maps it through logf to the driver's scale; used by InitAudio, PlayBgm, PlaySoundEffect"
+0x00305338,sceFsUnlock,sdk,likely,SignalSema on the file-I/O semaphore; tail of every sce* file call
+0x002E3D10,DbcDebugPrintf_Empty,sdk,likely,varargs function that only saves its arguments and returns; called by the sceDbc* functions
+0x002E3FF0,GsGetGParam,sdk,likely,(SDK sceGsGetGParam; that name is the runtime HLE handler) returns the address of the static GS parameter block; called by sceGsResetGraph/PutDispEnv/SyncV
+0x00104C60,RwObjectGetParent,renderware,likely,returns the word at +4 (RwObject.parent: the frame of a camera/atomic/clump); 43 render callers
+0x00213488,FsFopen,file,likely,"parses an fopen mode string with strstr into open flags, then opens; used by RwStream and the game's file readers"
+0x00213578,FsFclose,file,likely,"under the file semaphore, calls the file object's close slot"
+0x002135D0,FsFread,file,likely,"fread(buffer, size, count, file): calls the read slot for size*count bytes and returns bytes/size"
+0x00119BA0,AddNameIfMissing,data,likely,"looks a name up in a 75-entry table (strcasecmp), else copies it into the first free entry with CopyShortName"
+0x0010B258,GetFileNameFromPath,file,likely,copies the part after the last backslash into the output
+0x00105250,CloneClumpWithHooks,renderware,likely,calls RpClumpClone between the file access hooks
+0x001E0CE8,libc_vfprintf_dispatch,libc,likely,"scans the format for a floating conversion; uses libc_vfprintf_r if it finds one, else libc_svfprintf_r"
+0x001DEDB8,libc_strtod_r,libc,likely,newlib strtod body: Bigint helpers (Balloc/d2b/ratio/ulp); only caller is libc_strtod
+0x001E0628,libc_cvt,libc,likely,newlib vfprintf float-to-digits helper (floor/fmod digit loop); called by libc_vfprintf_r
+0x001E3AB8,libc_vfwprintf_r,libc,likely,wide printf body (wcslen/localeconv/udivdi3); only caller is libc_vfwprintf
+0x001E3180,libc_wcvt,libc,likely,wide-character copy of libc_cvt; called by libc_vfwprintf_r
+0x001F6B70,libc_Bcopy,libc,likely,newlib Bcopy: copies a Bigint's sign/wds and words; used by dtoa/strtod
+0x002A8E90,rwFrameListStreamRead,renderware,likely,"reads frames with RwStreamRead, checks matrices (rwMatrixDeterminant/Orthogonal/NormalError), RwFrameCreate/AddChild, plugin data"
+0x0027EA48,rpWorldSectorStreamRead,renderware,likely,reads a sector chunk header and plugin data chunks; called by RpWorldStreamRead and recursively through its plane reader
+0x002149A0,CdFsRpcInit,file,likely,"CreateSema, sceSifBindRpc/CallRpc, sceSifAddCmdHandler; only caller is InitCdFileSystem"
+0x00102080,LoadClumpFromDff,file,likely,"sets the TEXTURES\ image path next to the file, opens it as an RwStream and calls RpClumpStreamRead"
+0x00123D58,CreateAiCharacter,data,likely,"calls LoadCharacterResources and many setup routines, rand for variation; used by the .AFL loaders"
+0x00114698,DrawDebugText,ui,likely,converts the string with mbtowc and draws it glyph by glyph; DrawCameraDebugInfo draws each line with it
+0x00282820,RpClumpClone,renderware,likely,"clones the frame hierarchy (rwFrameCloneAndLinkClones), clones each atomic through a callback, purges the clone links (rwFramePurgeClone)"
+0x00281848,RpClumpStreamRead,renderware,likely,"reads the clump chunk: frame list (rwFrameListStreamRead), geometry list, atomics, lights and cameras, then plugin data; LoadClumpFromDff calls it"
+0x00280278,rpGeometryListStreamRead,renderware,likely,"reads a count, then RpGeometryStreamRead for each geometry; called by RpClumpStreamRead"
+0x00280758,rpClumpAtomicStreamRead,renderware,likely,"reads an atomic struct (frame and geometry index, flags), RpGeometryStreamRead if inline, plugin data and rights"
+0x00284B50,RpGeometryStreamRead,renderware,likely,"reads geometry struct, triangles, texcoords, morph targets, material list, plugin data; frees on error"
+0x002A8858,RwCameraStreamRead,renderware,likely,"reads the camera struct and plugin data, sets view window, offset, clip planes, projection (RwCameraSetProjection)"
+0x00285FA8,RpLightStreamRead,renderware,likely,reads the light struct and plugin data; called by RpClumpStreamRead
+0x0027F248,rpPlaneSectorStreamRead,renderware,likely,"reads a plane sector, then both children with rpWorldSectorStreamRead or itself; called by RpWorldStreamRead"
+0x002A17C0,RwMatrixStreamRead,renderware,likely,"reads a matrix chunk into RwMatrixCreate, orthonormalizes it"
+0x002A0810,RtBMPImageRead,renderware,likely,"opens a file stream, reads the BMP header, palette and rows into an image; ReadBmpByName calls it"
+0x0011B490,XfsFlagsToMode,file,likely,turns access flags into Unix mode bits (0700/0755/0744 plus read/write bits) for the open and mkdir calls
+0x0011A948,MemoryCard_WriteSave,memcard,likely,"copies the path, calls SaveData_WriteWrapper, checks xfsGetErrorCode and xfsGetDevInfo; called by SaveOrLoadSaveFile and WriteSaveFile"
+0x0011AAD0,MemoryCard_ReadIconSys,memcard,likely,"copies the path and title, calls SaveData_ReadIconSysWrapper, checks xfsGetErrorCode and xfsGetDevInfo; called by ReadSaveFile"
