@@ -1231,3 +1231,170 @@ Address,Label,Category,Confidence,Evidence
 0x0030E070,cxx_eh_frames_deregister,c++,confirmed,"2nd entry of the static destructor list at 0x3e2a40; calls ps2___deregister_frame_info(0x3e2a54), undoing cxx_eh_frames_register"
 0x0030e630,cxx_operator_new,c++,confirmed,"libgcc C++ runtime: handler pointer, eh info calls or vtable address read in the disassembly"
 0x002E2CD0,CopyDbcStateName,input,likely,"copies NOLINK/STABLE/EXECCMD/ERROR from the table at 0x3e0ff0 by state 0-3 (else an empty string); sits between scePad2SetButtonOrder and sceDbcGetModVersion"
+0x00104EF8,IsBspOrDffFile,file,likely,compares the extension after the last '.' with BSP and DFF
+0x00104FF0,LoadWorldIfBsp,file,likely,"checks for a .BSP extension, then calls LoadWorld"
+0x00105170,IsDffFile,file,likely,compares the extension after the last '.' with DFF
+0x001062C0,ReadResourceFile,file,likely,"builds a \RESOURCE path, reads it with RwStreamRead; prints ""xpfopen fail"" / ""xpXpStream fail"""
+0x00107780,LoadPackList,file,likely,"prints ""We DONT have m_pMemoryForPack"", ""FileName is too big"" and ""LST(%s) file don't have data"""
+0x00107A68,LocalizePackPath,file,likely,"rewrites \PACK to \TWPACK, \USAPACK, \FREPACK, \GERPACK, \ITAPACK by language"
+0x00107CC8,ReadPackEntryFile,file,likely,"calls SeekPackEntry then RwStreamRead; prints ""xpfopen fail"""
+0x0010D1E8,FormatRasterInfo,renderware,likely,"sprintf of *Height, *Width, *Depth, *RefCount, *Size"
+0x0010D2F0,DumpCurrentTexDictionary,renderware,likely,"RwTexDictionaryForAllTextures on the current dictionary, then prints ""End"""
+0x0010E390,FindMaxUserProperty,renderware,likely,"walks frame children for the ""3dsmax User Properties"" user data array and compares strings"
+0x00112BB0,SetExtensionBmp,file,likely,strrchr for '.' and copies BMP after it
+0x0011B4F8,SetupFileDevicePrefix,file,likely,"picks host0: or cdrom0: as the path prefix, calls FioRegisterDrivers"
+0x0011D948,MountHddPartitionsAsync,file,likely,async mount of hdd0:__common on pfs0: and hdd0:_tmp on pfs1:
+0x0011DAD8,UnmountHddPartitionsAsync,file,likely,"async unmount of pfs0: and pfs1:, then hdd0:"
+0x001232D8,ParseAflFile,data,likely,"opens \RESOURCE\AI\AIDATA\*.AFL and reads AITYPE:, BODYCOUNT: keywords"
+0x00123BA8,MakeAflFileName,data,likely,sprintf of \RESOURCE\AI\AIDATA\%s%s00%d00.AFL
+0x00123C80,MakeAflFileNameB,data,likely,same .AFL name format as MakeAflFileName
+0x001243E8,MakeAflFileNames,data,likely,"builds the 00 .AFL names for 1-, 2- and 3-digit ids"
+0x0013CB30,LoadAiDescriptions,data,likely,"reads PACK\AI\AIDESC.STR and ABILITY.ADF, CHAR.ADF, SKILL.ADF"
+0x00148420,MakeStageStrPath,data,likely,sprintf of %s\PACK\STAGE\STAGESTR.STR
+0x00148670,ParseCharacterResourceNames,data,likely,"reads DFFName:, WeaponAMF:, PAFName:, FSFName: keywords"
+0x001489E0,MakeAiResourcePaths,data,likely,"builds AI\AIDATA, PACK\AI\AISTR.STR and WEAPON paths"
+0x00148C98,MakeAnimFilePath,data,likely,sprintf with \RESOURCE\ANIM\
+0x00148EA0,MakeWeaponFilePath,data,likely,sprintf with \RESOURCE\WEAPON\
+0x00148F88,MakeAiDffPath,data,likely,sprintf with \RESOURCE\AI\DFF\
+0x00149050,LoadStageCharacterList,data,likely,"reads STAGESTR.STR and each character's DFFName/WeaponAMF/PAFName, calls ParseMotionList"
+0x00149668,LoadCharacterResources,data,likely,"reads DFFName/AMFName/FACName/WeaponDFF, calls ParseCharacterFile, ParseMotionList, CIAISoundManager_LoadASD"
+0x00149D78,LoadCharacterDffWithShadow,data,likely,"builds an AI\DFF path, calls LoadShadowModel"
+0x0014A4E8,LoadWeaponMotionList,data,likely,"builds a \RESOURCE\WEAPON path, calls ParseMotionList"
+0x0014BC90,ParseMotionNames,data,likely,reads NumOfMotion: and ANMName: keywords
+0x0014BE88,MakeAnimFileNames,data,likely,sprintf of \RESOURCE\ANIM\ names with name compares
+0x0014F438,ParseCameraPathFile,data,likely,"reads Name:, Camera, Frame:, Pos1:, Pos2:, Dir1: keywords"
+0x0015B508,ParseFxNumberList,effects,likely,"reads *FXNumber / *FX lines, calls SetFxSlotName"
+0x0015B640,LoadFxCseScripts,effects,likely,"opens PACK\FX\FXCSE.STR, calls OpenEffectScript per entry"
+0x0015B998,FindFxModel,effects,likely,looks a name up in PACK\FX\FXMODEL.STR
+0x0015D268,SetFxTexturePath,effects,likely,RwImageSetPath(%s\RESOURCE\FX\%s\TEXTURES\)
+0x0015D2A8,MakeFxResourcePaths,effects,likely,"sprintf of \RESOURCE\FX\%s\%s.anm, .dff and TEXTURES\"
+0x0015E468,LoadFxModel,effects,likely,"sets the \RESOURCE\FX\%s\ image path, walks frame objects"
+0x00164308,MakeAflFileNames01,data,likely,"builds the 01 .AFL names for 1-, 2- and 3-digit ids"
+0x00164590,LoadInGameEffectLists,effects,likely,opens PACK\INGAME\ IGEDFF.STR and IGEAMF.STR
+0x00164810,MakeShadowDffName,data,likely,"sprintf of ""%dS.DFF"""
+0x00164878,FormatCameraDebugInfo,engine,likely,"sprintf of Name:, Pos: X Y Z, Front: X Y Z from the frame LTM"
+0x00166E78,LoadInGameDff,data,likely,"builds \RESOURCE\INGAME\DFF\ paths, transforms frames"
+0x00167690,LoadInGameAmf,data,likely,"builds \RESOURCE\INGAME\AMF\*.AMF, calls ParseMotionList"
+0x0016C1A0,LoadSceneObjectMotions,data,likely,"builds \RESOURCE\STAGE\SCENEOBJ\AMF\ paths, calls ParseMotionList"
+0x0016C580,MakeSceneObjectDffPath,data,likely,sprintf with \RESOURCE\STAGE\SCENEOBJ\DFF\
+0x0016D5A8,LoadUvAnimFile,data,likely,"opens a \RESOURCE\UVANIM\ stream, reads its chunk header"
+0x0016F550,SetParticleTexturePath,effects,likely,RwImageSetPath(\RESOURCE\PARTICLE\) and 3506800.BMP
+0x00174EC8,LoadItemData,data,likely,"reads PACK\AI\ITEM.STR and EQUIP.ICF with ID:, ATK:, DEF: keywords"
+0x00178FF0,MakeCameraDffPath,data,likely,sprintf of \RESOURCE\CAMERA\%s%s.DFF
+0x0017A5F0,LoadDialogFile,data,likely,opens \RESOURCE\EVENT\DLG\*.DLG as wide text
+0x0017B250,LoadDialogFileB,data,likely,"opens \RESOURCE\EVENT\DLG\*.DLG as wide text, second variant"
+0x0017ABB0,MakeUnitPortraitName,ui,likely,"sprintf of UN%d.BMP, path PACK\UI\CHAR.STR"
+0x0017EEC8,LoadBriefingContents,ui,likely,"reads PACK\UI\BRIEF.STR with ContentNum:, AI:, Audio:, BackGroundBMP:"
+0x0017F4F8,LoadUnitPortrait,ui,likely,"CHAR.STR lookup, loads \RESOURCE\UI\CHAR\UN%dA.BMP with LoadBmpTexture"
+0x001882D8,LoadHeadPortrait,ui,likely,"HEAD.STR lookup, loads \RESOURCE\UI\HEAD\UH%s.BMP"
+0x00199E40,LoadBg7002300,ui,likely,loads \RESOURCE\UI\BG\7002300.BMP
+0x001AE500,LoadBg7002600,ui,likely,calls LoadBackgroundImageB with 7002600.BMP
+0x0019D1F8,LoadHirodecData,ui,likely,reads PACK\UI\HIRODEC.STR and \RESOURCE\UI\HIRODEC\*.HDF
+0x001A9D98,LoadParticlesThenLogos,title,likely,"loads PACK\FX\FXPRT.STR particles, queues IFLOGO/NLLOGO/XPEC .AVI, sets the next screen"
+0x001ACA18,InitTitleScreen,title,likely,"loads BG002.BMP, the movie list, plays the title BGM"
+0x001AD9D8,LoadStageAiData,data,likely,"reads STAGESTR.STR, calls LoadAiPack with .AFL names"
+0x001AF4A8,LoadMapScreenImages,ui,likely,loads UI\BG\700%d00.BMP and UI\MAP\MAP002.BMP
+0x001B15E8,LoadStageModels,data,likely,"reads STAGESTR.STR, builds Stage\BSP, SKYBOX and LIGHT paths"
+0x001B7E70,LoadUiBgImage,ui,likely,"BG.STR lookup, LoadBmpTexture from \RESOURCE\UI\BG\"
+0x001CE128,LoadMap001,ui,likely,LoadUiMapTexture(MAP001)
+0x001CE180,LoadMap006,ui,likely,LoadUiMapTexture(MAP006)
+0x001CE1C0,LoadMap005,ui,likely,LoadUiMapTexture(MAP005)
+0x001D0BB8,LoadUiTextResources,ui,likely,"opens PACK\UI\TEXT.STR, loads chapter names, message box text, words, BGM list and LIMODEL.DFF"
+0x001DFE50,libc_setlocale_charset,libc,likely,"newlib setlocale: recognises C-SJIS, C-EUCJP, C-JIS"
+0x001E20E8,libc_svfprintf_r,libc,likely,"newlib printf body (the string-output copy; libc_vfprintf_r is 0x1e0db8): ""bug in vfprintf: bad base"", (null), hex digit tables"
+0x001FBE88,zenRPC_Bind,audio,likely,"sceSifBindRpc with ""error: sceSifBindRpc"""
+0x001FBFB0,ZenFS_Finish,audio,likely,"zenRPC_Send; prints ""Can't finish File System"""
+0x001FD9F0,ZenAudio_SetSoundPan,audio,likely,"sits between GetSoundVolume and GetSoundPan, sends a pan command; reuses SetPan's error text"
+0x001FDAB8,ZenAudio_SetPan,audio,confirmed,its log messages are tagged [ZenAudio_SetPan]
+0x001FDC18,ZenAudio_GetPBTime,audio,likely,"tagged [ZenAudio_GetPBTime]; returns the handle's two time fields (+88, +92)"
+0x001FDC80,ZenAudio_GetPBPercent,audio,likely,shares GetPBTime's tag; returns field +88 / +92 * 100
+0x001FE280,ZenFS_GetSizeSector,audio,likely,its log messages are tagged [ZenFS_GetSizeSector]
+0x002056D8,HddInstallPowerOffHandler,file,confirmed,"prints ""hdddrv.c: Installing power off handler"", creates the sema and thread"
+0x00205838,HddRemovePowerOffHandler,file,confirmed,"prints ""hdddrv.c: Removing power off handler"""
+0x002058A4,HddPowerOffThread,file,likely,"prints ""hdddrv.c: Power off requested"", calls sceDevctl and sceCdPowerOff"
+0x00205CF4,HddLoadModules,file,likely,"loads dev9.irx and atad.irx; prints ""Dev9 is not available"""
+0x00207544,CdvdInit,file,likely,"retries sceCdInit (""cdvddrv.c: sceCdInit failed...retrying""), sets the media mode"
+0x002089E8,CdvdBuildFilesystem,file,likely,"prints ""cdvddrv.c: Building filesystem"" and its failure messages"
+0x0020A98C,McGetSlotInfo,memcard,likely,"names ""MEMORY CARD slot 1/2"", calls sceMcGetInfo and sceMcSync"
+0x0020C044,HddMakeMainPartition,file,confirmed,"prints ""hddsvc.c: Making main partition"""
+0x0020C0C8,HddAddSubPartition,file,confirmed,"prints ""hddsvc.c: Adding sub partition"""
+0x0020C1BC,HddCreatePartition,file,confirmed,"prints ""hddsvc.c: Creating a partition"""
+0x0020C5EC,HddAddPartitionSpace,file,confirmed,"prints ""hddsvc.c: Adding space to partition"""
+0x0020D3AC,CdvdFsCompactEntries,file,likely,"prints ""cdvdfs.c: %d wasted entries after building filesystem"", copies entries into a new buffer"
+0x0020F3A0,sceCdCallbackThreadMain,sdk,likely,"prints ""sceCdCbfunc= %d sceCdCbfunc_num= %d"", waits on a sema"
+0x00210CA8,sceCdChgSys,sdk,confirmed,"prints ""sceCdChgSys: Illegal_function_call"""
+0x0011AC70,SetupFileDevicePrefixWrapper,file,confirmed,wrapper that only calls SetupFileDevicePrefix with its own arguments
+0x001F1328,istream_rs_charWrapperA,libc,confirmed,wrapper that only calls istream_rs_char with its own arguments
+0x001F1348,istream_rs_charWrapperB,libc,confirmed,wrapper that only calls istream_rs_char with its own arguments
+0x001F1368,istream_rs_stringWrapperA,libc,confirmed,wrapper that only calls istream_rs_string with its own arguments
+0x001F1388,istream_rs_stringWrapperB,libc,confirmed,wrapper that only calls istream_rs_string with its own arguments
+0x001F1700,istream_readWrapperA,libc,confirmed,wrapper that only calls istream_read with its own arguments
+0x001F1720,istream_readWrapperB,libc,confirmed,wrapper that only calls istream_read with its own arguments
+0x001F1740,istream_readWrapperC,libc,confirmed,wrapper that only calls istream_read with its own arguments
+0x001F17A0,istream_get_charWrapperA,libc,confirmed,wrapper that only calls istream_get_char with its own arguments
+0x001F17E0,istream_get_charWrapperB,libc,confirmed,wrapper that only calls istream_get_char with its own arguments
+0x001F1A20,ostream_ls_doubleWrapper,libc,confirmed,wrapper that only calls ostream_ls_double with its own arguments
+0x001F1A70,ostream_ls_intWrapper,libc,confirmed,wrapper that only calls ostream_ls_int with its own arguments
+0x001F1AD0,ostream_ls_stringWrapperA,libc,confirmed,wrapper that only calls ostream_ls_string with its own arguments
+0x001F1AF0,ostream_ls_stringWrapperB,libc,confirmed,wrapper that only calls ostream_ls_string with its own arguments
+0x001F1B50,ostream_writeWrapperA,libc,confirmed,wrapper that only calls ostream_write with its own arguments
+0x001F1B70,ostream_writeWrapperB,libc,confirmed,wrapper that only calls ostream_write with its own arguments
+0x001F1B90,ostream_writeWrapperC,libc,confirmed,wrapper that only calls ostream_write with its own arguments
+0x001F2F78,libio_getcWrapper,libc,confirmed,wrapper that only calls libio_getc with its own arguments
+0x001F3140,libio_seekposWrapper,libc,confirmed,wrapper that only calls libio_seekpos with its own arguments
+0x001F3160,libio_seekoffWrapper,libc,confirmed,wrapper that only calls libio_seekoff with its own arguments
+0x00309560,SifLoadModuleBufferWrapper,sdk,confirmed,wrapper that only calls _sceSifLoadModuleBuffer with its own arguments (the SDK names it sceSifLoadModuleBuffer; that name is the runtime HLE handler)
+0x0011B470,xfsGetErrorCode,file,confirmed,"MemoryCard.cpp asserts ""xfsGetErrorCode()"" when it returns 0; only calls XfsLastError"
+0x00120880,XfsLastError,file,likely,returns the error code stored at 0x3f5df0
+0x0011B218,xfsGetDevInfo,file,likely,wrapper that only calls XfsDevGetInfo
+0x0011C420,XfsDevGetInfo,file,likely,reads the device status word into 3 flags and 2 counts; stores the result as the last error
+0x0011B7E0,XfsDevMkdir,file,likely,adds the device prefix and calls FioMkdir
+0x0011BA20,XfsDevOpen,file,likely,adds the device prefix and calls FioOpen
+0x0011BB68,XfsDevClose,file,likely,only calls FioClose and keeps the result
+0x0011BB98,XfsDevRead,file,likely,only calls FioRead and keeps the result
+0x0011BBD0,XfsDevWrite,file,likely,only calls FioWrite and keeps the result
+0x0011BC08,XfsDevLseek,file,likely,only calls FioLseek and keeps the result
+0x0011BC40,XfsDevRemove,file,likely,adds the device prefix and calls FioRemove
+0x0011BD50,XfsDevRename,file,likely,adds the device prefix to both names and calls FioRename
+0x0011BE70,XfsDevDopen,file,likely,adds the device prefix and calls FioDopen
+0x0011BFC8,XfsDevDread,file,likely,calls FioDread and copies the entry name
+0x0011C0C8,XfsDevDclose,file,likely,only calls FioDclose and keeps the result
+0x0011C0F8,XfsDevGetstat,file,likely,adds the device prefix and calls FioGetstat
+0x0011C520,XfsDevUmount,file,likely,only calls FioUmount
+0x0011C620,XfsDevFormat,file,likely,only calls FioFormat
+0x0011C650,XfsDevCopyFile,file,likely,"getstat, then open/read/write/close between two files"
+0x0011C980,XfsAsyncMkdir,file,likely,adds the device prefix; FioAsyncMkdir then FioAsyncWait
+0x0011CCA0,XfsAsyncOpen,file,likely,adds the device prefix; FioAsyncOpen then FioAsyncWait
+0x0011CE60,XfsAsyncClose,file,likely,FioAsyncClose then FioAsyncWait
+0x0011CEF0,XfsAsyncRead,file,likely,FioAsyncRead then FioAsyncWait
+0x0011CF98,XfsAsyncWrite,file,likely,FioAsyncWrite then FioAsyncWait
+0x0011D050,XfsAsyncLseek,file,likely,FioAsyncLseek then FioAsyncWait
+0x0011D0F8,XfsAsyncRemove,file,likely,adds the device prefix; FioAsyncRemove then FioAsyncWait
+0x0011D270,XfsAsyncRename,file,likely,adds the device prefix; FioAsyncRename then FioAsyncWait
+0x0011D400,XfsAsyncDopen,file,likely,adds the device prefix; FioAsyncDopen/Dread/Dclose with FioAsyncWait
+0x0011D748,XfsAsyncDread,file,likely,FioAsyncDread then FioAsyncWait; copies the entry name
+0x0011D8B8,XfsAsyncDclose,file,likely,FioAsyncDclose then FioAsyncWait
+0x0011DE20,XfsAsyncUmount,file,likely,FioAsyncUmount then FioAsyncWait
+0x0011E030,XfsAsyncFormat,file,likely,FioAsyncFormat then FioAsyncWait
+0x0011ACB0,xfsMkdir,file,likely,copies the path and calls XfsDevMkdir
+0x0011ADE0,xfsOpen,file,likely,copies the path and calls XfsDevOpen
+0x0011AEA0,xfsClose,file,likely,wrapper that only calls XfsDevClose
+0x0011AEC0,xfsRead,file,likely,wrapper that only calls XfsDevRead
+0x0011AEE0,xfsWrite,file,likely,wrapper that only calls XfsDevWrite
+0x0011AF00,xfsLseek,file,likely,wrapper that only calls XfsDevLseek
+0x0011AF28,xfsRemove,file,likely,copies the path and calls XfsDevRemove
+0x0011AFB8,xfsRename,file,likely,copies the paths and calls XfsDevRename
+0x0011B058,xfsDopen,file,likely,copies the path and calls XfsDevDopen
+0x0011B0F8,xfsDread,file,likely,wrapper that only calls XfsDevDread
+0x0011B118,xfsDclose,file,likely,wrapper that only calls XfsDevDclose
+0x0011B138,xfsGetstat,file,likely,copies the path and calls XfsDevGetstat
+0x0011B278,xfsFormat,file,likely,wrapper that only calls XfsDevFormat
+0x0011B298,xfsCopyFile,file,likely,copies the paths and calls XfsDevCopyFile
+0x0011E528,SaveData_ReadIconSys,memcard,likely,"builds <dir>/icon.sys, XfsDevOpen, XfsDevRead, XfsDevClose"
+0x0011E7B8,SaveData_Write,memcard,likely,"XfsDevMkdir, writes <dir>/icon.sys with a swprintf title, XfsDevRemove on failure"
+0x0011ED28,SaveData_FindDir,memcard,likely,"XfsDevDopen/Dread/Dclose, strncmp of entry names"
+0x0011FDC8,SaveData_WriteAsync,memcard,likely,"async form of SaveData_Write: XfsAsyncMkdir, writes <dir>/icon.sys, XfsAsyncRemove"
+0x001205C8,SaveData_FindDirAsync,memcard,likely,"async directory scan: XfsAsyncDopen/Dread/Dclose, strncmp of entry names"
+0x0011FBD8,SaveData_ReadFileAsync,memcard,likely,"XfsAsyncOpen, XfsAsyncRead, XfsAsyncClose on a built path"
+0x0011B3F0,SaveData_ReadIconSysWrapper,memcard,confirmed,wrapper that only calls SaveData_ReadIconSys with its own arguments
+0x0011B410,SaveData_WriteWrapper,memcard,confirmed,wrapper that only calls SaveData_Write with its own arguments
