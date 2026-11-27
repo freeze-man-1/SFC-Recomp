@@ -165,6 +165,62 @@ On this machine (`powersave` governor), replay wall time is not a measure of wor
 at 1 GHz, so the battle replay took 22 s instead of 13 s until a busy loop on a spare core held the clock up. Time
 replays that way: at 3.6 GHz the battle replay is 14.6 s against 15.4 s before, with 13.8 s of CPU against 17.3 s.
 
+### Internal resolution (26 Nov 2026)
+
+`PS2X_GS_SCALE=1|2|3|4` renders at that many pixels per PS2 pixel along each axis (2 = 1280×896). Everything the
+renderer records stays in PS2 pixels; only the GL side is scaled: render targets, viewports and scissors, clears,
+uploads into render targets (a pass repeats each pixel over its block), write-backs to GS memory (one sample per
+block), presents and replay PNGs. Dithering and render-target sampling keep PS2 pixel units. Scale 1 is unchanged.
+
+Live battle on the Intel HD 630 (frames per second from the frame dumps, CPU in % of one core):
+
+| Scale | Picture | Frames/s | GPU clock | CPU |
+|---|---|---|---|---|
+| 1 | 640×448 | 59 | 470 MHz | 174% |
+| 2 | 1280×896 | 47 (59 with early depth, below) | 955 MHz | 166% |
+| 3 | 1920×1344 | 20 | 1080 MHz | 119% |
+| 4 | 2560×1792 | 7 | 1095 MHz (max 1100) | 82% |
+
+From scale 2 up the GPU is the limit: it runs near its top clock while the game and GS threads wait. CPU clocks and
+the `powersave` governor do not matter there. 3D edges get sharper; textures and 2D art are unchanged, since they
+are PS2-sized.
+
+### Eyes, early depth and the smoke compositor (27 Nov 2026)
+
+**Eye flicker (also in the original).** Characters' eyes are drawn just in front of the face at nearly the same
+depth. The game sends Z through `FTOI4`, so the packed XYZF2 Z has 4 fraction bits; the GS ignores them, the face and
+the eyes truncate to the same integer and the depth test lets the face win on some pixels. PCSX2's software renderer
+shows the same flicker. The front end now keeps the fraction (`PS2X_GS_ZFRAC=0` restores the GS behaviour), and
+depth is written in 1/16 steps.
+
+**Early depth.** Depth is now written from the vertex shader (`gl_Position.z`) instead of `gl_FragDepth`, so the GPU
+can reject hidden pixels before shading (`PS2X_GS_VZ=0`: the old path). Live battle at scale 2 went from 47 to 59 fps.
+
+**Smoke.** Killing many enemies at once makes black smoke: about 1,000 sprites of ~270 px per draw, four draws per
+frame, up to ~125 layers on every pixel (36 M blended pixels per draw at scale 1). That is more fill than the PS2 itself
+can do at 60 fps; the cost is in these draws (84% of the GPU time of those frames, measured with
+`PS2X_GS_GPUPROF=<first>-<last>`, which prints GPU time per kind of command over those presents).
+
+The compositor (`composite()` / `kCompositeMain`) draws such a run with a compute shader: the run's sprites are binned
+into 16-pixel tiles, and each invocation keeps one GS pixel's colour in registers and applies every layer in order, with
+the draw's own texture, alpha-test, blend, dither and 16-bit rules (the draw's fragment shader is split into the part
+before the blend and the blend). Above scale 1 the texture is sampled once per GS pixel and the blend runs per output
+pixel; once a GS pixel's output pixels agree, a layer that reaches all of them is blended once.
+
+- Used for runs of 32+ bilinear sprites, no depth writes, at least 8 layers deep on average
+  (`PS2X_GS_COMPOSITE_DEPTH`, layers x 16). On above scale 1; `PS2X_GS_COMPOSITE=0` off, `=1` also at scale 1.
+- Peak smoke draw, GPU time: scale 1, 10 ms as draws, 11 ms composited; scale 2, 37 ms as draws, ~15 ms composited.
+  Smoke frames in the fight replay at scale 2: 146 ms to 116 ms (the rest is the replay's own work and other draws).
+- Exactness, forced on at scale 1 against off: smoke frames identical. Other differences are single pixels on the
+  diagonal of a sprite, where the draw path's two triangles interpolate texture coordinates slightly differently; the
+  compositor treats a sprite as one rectangle, as the GS does (fight 27 frames, sortie 3, boot and battle none beyond
+  the frames that vary between runs). At scale 2 against off: at most 8 levels, mean 0.1.
+- Live battle at scale 2: 59.7 fps, GPU at 650 MHz.
+
+**Recording clips in play.** `PS2X_GS_RECORD=<path> PS2X_GS_RECORD_START=key`: each F9 press records
+`PS2X_GS_RECORD_FRAMES` (default 600) frames into `<path>-1`, `<path>-2`, ... The replay's `frames.txt` has two
+more columns: wall ms and process CPU ms since the previous present.
+
 ## Expected result
 
 - The GPU thread loses its largest costs: tile tracking, hashing, swizzled writes and writebacks.
