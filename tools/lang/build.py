@@ -23,6 +23,7 @@ import layout  # noqa: E402
 import strpack  # noqa: E402
 import textfile  # noqa: E402
 import xbf  # noqa: E402
+import hdfont  # noqa: E402
 
 NBSP = 0x00a0
 
@@ -135,6 +136,11 @@ def main():
         path = os.path.join(out_dir, 'RESOURCE', 'FONT', 'JAPFONT.XBF')
         os.makedirs(os.path.dirname(path), exist_ok=True)
         xbf.write(path, font)
+        written.append(path)
+        # High-resolution glyphs for scaled rendering (PS2X_GS_SCALE > 1); see hdfont.py.
+        path = os.path.join(out_dir, 'HDFONT.BIN')
+        n, _, ttf = hdfont.build(font, path)
+        print('%d high-resolution glyphs from %s' % (n, ttf or 'the game font'))
         written.append(path)
     # Drop archives left from an earlier build that no longer differ from the disc.
     keep = {os.path.normpath(p) for p in written}

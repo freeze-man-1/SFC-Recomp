@@ -191,9 +191,21 @@ namespace
                 if (const auto eq = line.find('='); eq != std::string::npos && trim(line.substr(0, eq)) == "language")
                     code = trim(line.substr(eq + 1));
             }
-        if (code.empty() || code == "ja")
-            return {};
+        if (code.empty())
+            code = "ja";
         return dir / code / "build";
+    }
+
+    // Sharp text at PS2X_GS_SCALE > 1: the renderer swaps the game's character textures for the language's
+    // high-resolution glyphs (tools/lang/hdfont.py writes them; PS2X_GS_GLYPHS set by hand wins).
+    void useHdGlyphs(const std::filesystem::path &pack)
+    {
+        if (std::getenv("PS2X_GS_GLYPHS"))
+            return;
+        std::error_code ec;
+        const std::filesystem::path file = pack / "HDFONT.BIN";
+        if (std::filesystem::is_regular_file(file, ec))
+            setenv("PS2X_GS_GLYPHS", file.string().c_str(), 0);
     }
 }
 
@@ -206,7 +218,8 @@ void registerSfcFs(PS2Runtime &runtime)
     auto disc = image ? sfc::fs::Disc::image(paths.cdImage.string()) : sfc::fs::Disc::directory(paths.cdRoot);
     std::string code;
     const std::filesystem::path pack = languagePack(image ? paths.cdImage : paths.cdRoot, code);
-    if (!pack.empty())
+    useHdGlyphs(pack);
+    if (code != "ja") // Japanese is the disc as it is
     {
         std::error_code ec;
         if (std::filesystem::is_directory(pack, ec))

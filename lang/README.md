@@ -47,6 +47,21 @@ PS2X_LANG=de tools/run_game.sh 600
 
 Run `update.py` again after the templates change; it keeps existing translations.
 
+## Sharp text at higher resolutions
+
+With `PS2X_GS_SCALE=2` (or 3, 4) the renderer replaces each character the game draws with a smooth, anti-aliased
+glyph at that scale, so text stays crisp instead of blocky. `build.py` writes the glyphs to
+`lang/<code>/build/HDFONT.BIN` from an outline font (Noto Sans CJK JP by default: `fonts-noto-cjk`). For Japanese
+(the disc as it is), make them once with:
+
+```bash
+python3 tools/lang/hdfont.py ja
+```
+
+`tools/lang/hdfont.py <code> --ttf <font file>` uses another font. Each outline glyph is fitted to the game glyph's
+ink, so spacing and line breaks do not change. Without the file, or at scale 1, the game's own pixels are shown.
+`PS2X_GS_GLYPH_TRACE=1` prints character textures that have no high-resolution glyph.
+
 ## Rules for translations
 
 - **Newlines** are line breaks on screen. Dialogue boxes hold 4 lines; each entry's `#. Room:` comment gives the
@@ -70,5 +85,5 @@ game cuts most fields at ASCII spaces, so the builder writes spaces in one-word 
 U+00A0. The runtime's disc file server (`overrides/sfc_fs.cpp`, `Disc::layered`) serves any file found in the
 build folder in place of the disc's copy. The game code is not changed.
 
-Tools: `tools/lang/strpack.py` (archives), `xbf.py` (font), `textfile.py` (text files), `catalog.py` (domains,
+Tools: `tools/lang/strpack.py` (archives), `xbf.py` (font), `hdfont.py` (high-resolution glyphs), `textfile.py` (text files), `catalog.py` (domains,
 field kinds, limits, PO files), `layout.py` (room and wrapping), `extract.py`, `update.py`, `build.py`.
