@@ -15,15 +15,19 @@ puts them elsewhere.
 
 ## When it works
 
-A state is taken between two of the game's functions, when no interrupt handler or callback is running. Some moments
-cannot be written down, and then a request waits up to five seconds and gives up with the reason:
+**Loading works anywhere** once the game has booted: during a movie, on the title screen, in a menu or mid-battle. A
+load replaces every thread, so whatever the game was in the middle of is simply dropped, along with the host-side work
+around it (a movie, pending transfers, a memory card command).
+
+**Saving needs a quiet moment**: between two of the game's functions, with no interrupt handler or callback running.
+Some moments cannot be written down, and then F5 waits up to five seconds and gives up with the reason:
 
 - a movie is playing (the boot logos, the opening, story movies);
 - the memory card is being read or written;
 - a DMA transfer or a disc stream is in flight.
 
-Load a state only into the same build of the game: a state from another build is refused. Loading works from any
-point after boot, including the title screen, except during a movie.
+F5 then F7 in quick succession does both, in order. Load a state only into the same build of the game: a state from
+another build is refused.
 
 ## What is in a state
 
