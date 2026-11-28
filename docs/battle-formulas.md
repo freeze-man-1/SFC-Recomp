@@ -1,0 +1,130 @@
+# Battle formulas
+
+Read from the game's code (Ghidra decompilation of SLPM_659.67). Addresses are the functions; `u+0x…` are fields of
+a battle unit, `rec+0x…` of its character record (`u+8`, parsed from the PAF file by ParseCharacterFile 0x146e88).
+`rand()` is the game's own newlib LCG (`docs/tas.md`); `rand()%n` below is exactly what the code does.
+
+**Verified:** max HP, against all 5 units of a live battle state. **Not yet verified against a live hit:** everything
+else. It is a straight reading of the code, but no attack has been measured yet.
+
+## Records and stats
+
+| Field | Meaning |
+| --- | --- |
+| `rec+0x20c` | class: 1 A, 2 T, 3 W, 4 B, 5 M |
+| `rec+0x214..0x230` | base LV, HP, WT, STR, VIT, AGL, INT, LUK |
+| `rec+0x234..0x250` | resistances % (fire, water, ice, lightning, wind, earth, dark, holy) |
+| `rec+0x280` | attack type: 1 physical, else magic |
+| `u+0x30` | side: 1 player, 2 enemy |
+| `u+0x128` | level |
+| `u+0x130` | HP |
+| `u+0x134` | SP (0-300) |
+| `u+0x13c` | flat max HP bonus |
+| `u+0x174` | ability flags: bit (id-1) for abilities 1-20 (table below) |
+
+An effective stat is the base plus six bonus slots, e.g. VIT (0x143af8) = `rec+0x224 + u+0x144 + u+0x19c + u+0x1e8 +
+u+0x234 + u+0x280 + u+0x2d0` (the slots are presumably equipment and level-up gains). Same pattern for STR (0x143aa0),
+AGL (0x143b50), INT (0x143ba8), LUK (0x143c00), and each resistance (0x143d10.., clamped to ±99).
+
+## Max HP (0x143490), verified
+
+```
+maxHP = int((baseHP + (LV + VIT) * 4) * (LV + 99) / 100 + u+0x13c)
+if Vitality: maxHP = int(maxHP * 1.2)
+maxHP = min(maxHP, 999)
+```
+
+Sato at LV 1: (110 + (1 + 5) * 4) * 100% = 134.
+
+## Normal attack (0x130d10)
+
+For each target. `L` = the attack's level 1-3 (`battle+0x75c`), `morale` = the side's morale (the PLAYER/ENEMY bar,
+100 = neutral).
+
+**Hit** (0x130b68), unless Sure Shot (then 100):
+```
+hit = clamp(AGL_a - AGL_d, -40, 40) + LUK_a/2 + 60
+    + {20, 28, 35}[L]
+    - 10 if target class A, - 20 if target class T
+    + 20 Charge + 50 Assault - 50 if target has Mind's Eye - 50 if attacker u+0x60 == 1 (a status)
+    + 30 per accessory/ability bit 0x10
+    + DEF_d/10 if the target is on the player side
+hit = max(hit, 5);   hits when rand()%100 < hit
+```
+
+**Crit** when `rand()%100 < LUK_a/2 + 10 + {0,5,10}[L] + (10 class W, 20 class B) + 10 Charge + 30 Assault
++ 20 per bit 0x20`. A crit adds +0.5 to the multiplier and raises the minimum damage from 1 to 2.
+
+**Damage:**
+```
+power   = physical attacker: {0.3008, 0.633, 1.0}[L]      magic attacker: {0.4813, 1.013, 1.6}[L]
+attack  = physical: (W1 + W2) * 1.15 + STR * 4.5 + flat bonuses   (0x144008, min 1)
+          magic:    (M1 + M2) * 0.2  + INT * 1.5                  (0x144168, min 1)
+defense = physical: VIT + armor slots (0x144268, min 0)          magic: 0
+resist  = physical: 1                                            magic: (100 - clamp(INT_d, ±99)) / 100
+mult    = min(4, 1 + (LV_a - 1)/100 + (morale - 100) * 0.005 + crit 0.5 + bonus)
+mult   *= power * (90 + rand()%(LUK_a + 1)) / 100 * resist * lowHP
+damage  = max(1 or 2, (attack - defense) * mult)
+```
+`lowHP` = 0.6 when the attacker's HP < max/4, unless it has Last Stand.
+
+`bonus` (0x130970): +0.25 Last Stand, +0.25 Elation, +0.5 Adversity (physical only); +0.5 Overdrive, +0.5 Flame Child;
+-0.1 target Defense, -0.3 target Iron Wall, -0.5 target Last Ditch. A target with Grit nullifies the hit with chance
+min(LV_d/2, 50)%. (Conditional abilities such as "Morale 130+" seem to have their flag set only while the condition
+holds.)
+
+**Guts** (0x130b10): a lethal hit leaves the target at 1 HP when `rand()%100 <= 19`.
+
+**SP:** the attacker gains `round(100 * dealt / maxHP_d)`, the target twice that (min 1 each, cap 300).
+
+## Skills (0x1314d8)
+
+Skill record: `+8` element (0 physical, 1-8 fire..holy, 9 heal), `+0x24` power P, `+0xc` status effect 1-4. The
+charge level (1-3) adds `(level-1) * 5` to P.
+
+```
+heal:     amount = maxHP_t * max(1, P + INT_a) / 100
+physical: attack = P * (LV_a + 99)/100 + (W1 + W2) * 1.3 + STR + flat;  defense = physical defense
+                   (unit type 0x7b: attack at least 500)
+element:  attack = P * (LV_a + 99)/100 + M1 + M2 + INT_a;  defense = INT_d;  * (100 - resist_d[element]) / 100
+mult   = min(4, 1 + (LV_a - 1)/100 + (morale - 100) * 0.005 + bonus) * (90 + rand()%(LUK_a+1))/100 * resist * lowHP
+damage = max(1, (attack - defense) * mult)
+```
+Skills cannot crit and always hit. Status chance after a non-lethal hit: `LV_a * 0.2 + LUK_a - LUK_d - VIT_d/2` %.
+
+## EXP and morale (0x131c08, 0x131d10)
+
+A kill by a player unit gives `LV_target * 50 * (90 + rand()%(LUK_a+1))/100 * stage multiplier (battle+0x794)`
+EXP, x1.2 with Effort; a second total gets 0.6 of it. A kill moves the killer's side's morale by +3 (+6 with Rally) and
+the other side's by -4.
+
+## Quirks
+
+- **Death explosion (0x13c3d0):** when a unit of type 0x91 or 0x22 dies, every other unit within range takes a flat
+  999 damage, and kills of enemies by it still score EXP.
+- **Morale is a damage multiplier for everything:** each point away from 100 is ±0.5% on every hit and skill.
+- **Low-HP penalty:** under a quarter HP a unit deals only 60% damage unless it has Last Stand, which also adds +25%.
+- **Luck widens the damage roll:** the roll is 90% to (90 + LUK)%, so high-LUK units have a higher ceiling and more
+  variance to manipulate with the RNG.
+- **Defending players are easier to hit:** the hit formula adds the *target's* defense / 10 when the target is on the
+  player side.
+
+## Ability flags (`u+0x174`)
+
+| Bit | Ability | Bit | Ability |
+| --- | --- | --- | --- |
+| 0x1 | Defense | 0x400 | Guts |
+| 0x2 | Iron Wall | 0x800 | Rally |
+| 0x4 | Charge | 0x1000 | Charisma |
+| 0x8 | Assault | 0x2000 | Sure Shot |
+| 0x10 | Haste | 0x4000 | Adversity |
+| 0x20 | Godspeed | 0x8000 | Last Ditch |
+| 0x40 | Last Stand | 0x10000 | Vitality |
+| 0x80 | Elation | 0x20000 | Overdrive |
+| 0x100 | Effort | 0x40000 | Grit |
+| 0x200 | Mind's Eye | 0x80000 | Flame Child |
+
+## Not yet decoded
+
+Turn order (WT and the CT counter), AP costs and how the attack level is chosen, movement, and the enemy AI's target
+choice.
