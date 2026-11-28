@@ -130,7 +130,29 @@ the other side's by -4.
 | 0x100 | Effort | 0x40000 | Grit |
 | 0x200 | Mind's Eye | 0x80000 | Flame Child |
 
+## Turn order (0x143718, 0x143850, 0x12ae98), verified
+
+```
+wait = int(1.5 * (STR + VIT + INT)) - 3 * AGL + 400 + WT          (WT from the character record, may be negative)
+wait = int(wait * 0.9) with Haste, else int(wait * 0.8) with Godspeed;  999 under status u+0x60 == 4
+wait = clamp(wait, 200, 999)
+```
+
+- **Battle start:** every unit's CT (`u+0x138`) is its wait.
+- **Next turn:** the unit with the lowest CT acts. The game keeps the units sorted by CT in a list (`battle+0x6d4`,
+  the NEXT TURN strip), and when a turn starts it subtracts that unit's CT from every unit.
+- **After acting**, the unit's CT is set to
+  `clamp(int(wait * (0.6 + 0.05 * AP used + 0.05 * u+0x11c + 0.05 * u+0x120)), 200, 999)`, where AP used is
+  `7 - u+0x12c` (AP left). Ending a turn without spending AP gives 60% of the wait, and spending all 7 gives 95%.
+  So a turn that spends less comes round again sooner. `u+0x11c` and `u+0x120` are 0 at the start of a turn; what
+  raises them is not decoded yet.
+- **Charisma:** every time a turn starts, each Charisma unit gives its side +5 morale. The in-game description says
+  "starting morale +5", but the code applies it on every turn.
+
+Checked on the chapter 1 opening battle: the waits are Hiro 406, Sato 351, Zakifon 442, Chiku 409, Zombie 507.
+Sato goes first, and subtracting 351 gives exactly the CTs in RAM: 55, 0, 91, 58, 156.
+
 ## Not yet decoded
 
-Turn order (WT and the CT counter), AP costs and how the attack level is chosen, movement, and the enemy AI's target
-choice.
+AP costs and how the attack level is chosen, what raises `u+0x11c`/`u+0x120`, tie-breaks between equal CTs, movement,
+and the enemy AI's target choice (it scores targets with 0x135348: expected damage * (0.5 + hit/200)).
