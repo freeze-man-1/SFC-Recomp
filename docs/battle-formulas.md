@@ -48,7 +48,7 @@ hit = clamp(AGL_a - AGL_d, -40, 40) + LUK_a/2 + 60
     - 10 if target class A, - 20 if target class T
     + 20 Charge + 50 Assault - 50 if target has Mind's Eye - 50 if attacker u+0x60 == 1 (a status)
     + 30 per accessory/ability bit 0x10
-    + DEF_d/10 if the target is on the player side
+    + DEF_d/10 if the target is on the player side   (probably a bug, see Quirks)
 hit = max(hit, 5);   hits when rand()%100 < hit
 ```
 
@@ -106,8 +106,14 @@ the other side's by -4.
 - **Low-HP penalty:** under a quarter HP a unit deals only 60% damage unless it has Last Stand, which also adds +25%.
 - **Luck widens the damage roll:** the roll is 90% to (90 + LUK)%, so high-LUK units have a higher ceiling and more
   variance to manipulate with the RNG.
-- **Defending players are easier to hit:** the hit formula adds the *target's* defense / 10 when the target is on the
-  player side.
+- **Your sturdier units are easier to hit (probably a bug):** the hit chance gets `+ physical defense / 10` of the
+  *target* when the target is on the player side. Checked in the machine code (0x130c58-0x130c78): `$s3` is the
+  target (the attack loads it from the target list at `+0x69c`, and it is the unit that loses HP); its side word
+  `+0x30` is compared with 1, and `FUN_00144268($s3) / 10` is added with `addu`, no negation. Every other
+  target-side term in the formula lowers the chance (class A -10, class T -20, Mind's Eye -50), and enemies get no
+  such term. So this looks like a sign error, or a check meant for the attacker. Either way it is what the game does:
+  +1 to +6 points at typical defense, only felt when the chance is under 100. The enemy AI's target scoring
+  (0x135348, damage * (0.5 + hit/200)) calls the same function, so it also nudges enemies toward high-defense units.
 
 ## Ability flags (`u+0x174`)
 
