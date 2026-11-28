@@ -10,7 +10,10 @@ Layout (little-endian):
   0x1c  4 bytes kept as they are
   0x20  glyph records, sorted by code: u16 code, u8 advance width, u8 height (21), u8, u8, u16 bitmap size,
         u32 bitmap offset (from the data offset)
-  then the bitmaps.
+  then the bitmaps, one per record in table order. The game finds a bitmap by adding up the sizes of the records
+  before it, not by the stored offset, so the offsets must stay exactly cumulative: an added glyph needs its own copy
+  of the bitmap at its place in the order (write() lays them out so). A glyph that shared another's bitmap shifted
+  every later glyph, which garbled all full-width characters (kana, kanji, the button marks ○ □).
 The font holds only the characters the game uses: full ASCII (proportional) and about 1,500 kana and kanji. It has
 no accented Latin letters; a language that needs them adds glyphs here.
 """
@@ -48,10 +51,11 @@ def read(path):
 
 
 def write(path, font):
-    table = bytearray()
+    table, data = bytearray(), bytearray()
     for c in sorted(font.glyphs):
         w, h, b4, b5, size, off = font.glyphs[c]
-        table += struct.pack('<HBBBBHI', c, w, h, b4, b5, size, off)
+        table += struct.pack('<HBBBBHI', c, w, h, b4, b5, size, len(data))
+        data += font.data[off:off + size]
     head = bytearray(font.header)
-    struct.pack_into('<5I', head, 8, len(font.glyphs), 0x20, len(table), 0x20 + len(table), len(font.data))
-    open(path, 'wb').write(bytes(head + table + font.data))
+    struct.pack_into('<5I', head, 8, len(font.glyphs), 0x20, len(table), 0x20 + len(table), len(data))
+    open(path, 'wb').write(bytes(head + table + data))
