@@ -180,7 +180,41 @@ A turn starts with 7 AP (`u+0x124` = AP at turn start, `u+0x12c` = AP left).
 Measured on Sato (LV 1) against the LV 2 Zombie at 101 HP: levels I/II/III did 11/25/39 damage, and SP gained was
 round(100 * damage / 101) each time.
 
+## Enemy AI (AIRunEnemyTurn 0x135fc8, AIChooseAttackTarget 0x1357e8)
+
+**Reach.** An enemy only goes for party units it can reach this turn. For a normal attack the radius is
+`attack reach - 0.01 + 63.33`, which is 6 AP of movement plus the free 3.33 units, keeping 1 AP to attack.
+Attack reach comes from the record (CalcAttackReach 0x129528): shape `rec+0x288`, range `rec+0x28c`, width
+`rec+0x290`; shape 1 or 3 = range, 2 = `sqrt((range-0.1)^2 + (width/2-0.1)^2)`, 4 = range + width. Distances are
+x/z only. A Zombie (shape 2, 15.9 x 9.8) reaches 16.5, so it threatens everything within **79.8 units**; anything
+further and it ends its turn without moving (and comes back sooner, at 60% of its wait).
+
+**Target choice.** Among reachable party units, by the side's tactic code (GetUnitAITactic 0x1443c0, `rec+0x2fc` of
+`battle+0x690`):
+
+| Tactic | Target |
+| --- | --- |
+| 0 | the nearest; a designated unit (`+0x358`) instead if it is in reach |
+| 1 | lowest current HP |
+| 2 | any unit under 1/4 HP (lowest first), else the highest AIScoreAttackTarget (0x135348) |
+| 3 | the designated unit (`+0x354`) if in reach, else lowest HP |
+| 4 | like 2, but passes over the designated unit |
+
+Zombies have tactic 0: nearest reachable unit. **Spending.** Observed on battle 1: the Zombie walks just into range
+and spends the rest of its 7 AP on attacks (Z5 walked 60 units for 6 AP and hit once at level I; Z7 walked 30 for
+3 AP and hit at III then I; Z6 hopped down 20 units and hit twice, one a crit). The turn code also works out how
+many AP it can spend while still coming round before nearby opponents (`battle+0x7a8`); not traced in full yet.
+
+Battle 1, first enemy round (all party units had ended their turns where they started): Z5 and Z7 went for Hiro
+(8, then 34 + 7 damage), Z6 for Skeleton E (31 + 28 crit); the other seven were out of reach and idled.
+
+**Morale drift (observed, not traced):** each side's bar went up by 1 at its turn starts (player 101 -> 107 over the
+first round) and the enemy's rose to 110 from its hits.
+
+**Fast-forward:** a tutorial line on the first enemy turn says holding a button fast-forwards enemy actions (the
+button glyph is garbled in the English text); which button it is still needs testing.
+
 ## Not yet decoded
 
-What raises `u+0x11c`, tie-breaks between equal CTs, the +5 SP after Change, and the enemy AI's movement and target
-choice (it scores targets with 0x135348: expected damage * (0.5 + hit/200)).
+What raises `u+0x11c`, tie-breaks between equal CTs, the +5 SP after Change, the AI's AP reserve (`battle+0x7a8`)
+and how it picks the attack level, and the fast-forward button.
