@@ -4,8 +4,13 @@ Read from the game's code (Ghidra decompilation of SLPM_659.67). Addresses are t
 a battle unit, `rec+0x…` of its character record (`u+8`, parsed from the PAF file by ParseCharacterFile 0x146e88).
 `rand()` is the game's own newlib LCG (`docs/tas.md`); `rand()%n` below is exactly what the code does.
 
-**Verified:** max HP, against all 5 units of a live battle state. **Not yet verified against a live hit:** everything
-else. It is a straight reading of the code, but no attack has been measured yet.
+**Verified:** max HP, against all 5 units of a live battle state; one normal attack (Sato, level III, on a LV 2 Zombie
+at morale 101: 38 damage, inside the predicted 37-39; Sato gained 38 SP = round(100 * 38 / 101); it cost 3 AP).
+Everything else is a straight reading of the code, not yet measured.
+
+**Controls in battle:** left stick moves (AP drains with distance; hold toward a ledge to hop up), right stick turns
+the camera, Circle opens the command menu (Attack, Extra, Item, Status, Change, End). Attack needs an enemy in range;
+then a fresh held Circle fills the I/II/III gauge (II at 41 frames, III at 91) and releasing it strikes.
 
 ## Records and stats
 
@@ -95,8 +100,10 @@ Skills cannot crit and always hit. Status chance after a non-lethal hit: `LV_a *
 ## EXP and morale (0x131c08, 0x131d10)
 
 A kill by a player unit gives `LV_target * 50 * (90 + rand()%(LUK_a+1))/100 * stage multiplier (battle+0x794)`
-EXP, x1.2 with Effort; a second total gets 0.6 of it. A kill moves the killer's side's morale by +3 (+6 with Rally) and
-the other side's by -4.
+EXP, x1.2 with Effort; a second total gets 0.6 of it. The EXP does not go to the killer: AwardKill (0x131d10) adds it
+to battle-wide totals (`battle+0x798`, `+0x7a0`), the squad EXP (部隊経験値) that the Level Up menu spends on any unit.
+So who lands the kill only matters through the killer's LUK (the roll) and Effort. A kill moves the killer's side's
+morale by +3 (+6 with Rally) and the other side's by -4.
 
 ## Quirks
 
@@ -144,15 +151,36 @@ wait = clamp(wait, 200, 999)
 - **After acting**, the unit's CT is set to
   `clamp(int(wait * (0.6 + 0.05 * AP used + 0.05 * u+0x11c + 0.05 * u+0x120)), 200, 999)`, where AP used is
   `7 - u+0x12c` (AP left). Ending a turn without spending AP gives 60% of the wait, and spending all 7 gives 95%.
-  So a turn that spends less comes round again sooner. `u+0x11c` and `u+0x120` are 0 at the start of a turn; what
-  raises them is not decoded yet.
+  So a turn that spends less comes round again sooner. `u+0x120` is the AP converted by Change, so converted AP
+  counts twice (it is also gone from AP left): Change on a full 7 AP gives 0.6 + 0.35 + 0.35 = 130% of the wait
+  (measured: Sato 351 -> CT 456). `u+0x11c` is 0 at the start of a turn; what raises it is not decoded yet.
 - **Charisma:** every time a turn starts, each Charisma unit gives its side +5 morale. The in-game description says
   "starting morale +5", but the code applies it on every turn.
 
 Checked on the chapter 1 opening battle: the waits are Hiro 406, Sato 351, Zakifon 442, Chiku 409, Zombie 507.
 Sato goes first, and subtracting 351 gives exactly the CTs in RAM: 55, 0, 91, 58, 156.
 
+## AP: movement, attacks, Change (measured on battle 1)
+
+A turn starts with 7 AP (`u+0x124` = AP at turn start, `u+0x12c` = AP left).
+
+- **Movement (MoveDistanceToAP 0x140468, called by UpdateUnitMove 0x1422a8):** AP left is recomputed every frame as
+  `u+0x124 - cost(d)`, where `d` is the horizontal distance from where the turn started (`u+0x78`/`u+0x80`; height
+  is ignored) and `cost(d) = 0 if d < 3.33, else floor(d/10 - 1/3) + 1`. So there is a free 3.3-unit radius, then
+  1 AP per 10 units, and walking back toward the start gives the AP back. Only the end point counts, not the path.
+  A unit runs about 0.48 units per frame on flat ground. Going up a ledge needs the stick held toward it; the unit
+  stops at the edge for about 30 frames, then hops.
+- **Normal attack:** level I costs 1 AP, II 2 AP, III 3 AP (measured). After choosing Attack with an enemy in
+  range, a fresh Circle press starts the gauge: released before 41 frames it is level I (a tap works), from 41
+  frames level II, from 91 frames level III. The release frame also moves the damage roll (two level III releases 6
+  frames apart left the Zombie at 62 and 63 HP), so the release frame can manipulate the RNG.
+- **Change** (5th menu item) turns all remaining AP into SP at 10 SP per AP (7 AP -> 70 SP) and ends the turn. It
+  is slow: see the CT formula above. Sato's SP then rose from 70 to 75 by the next turn; not traced yet.
+
+Measured on Sato (LV 1) against the LV 2 Zombie at 101 HP: levels I/II/III did 11/25/39 damage, and SP gained was
+round(100 * damage / 101) each time.
+
 ## Not yet decoded
 
-AP costs and how the attack level is chosen, what raises `u+0x11c`/`u+0x120`, tie-breaks between equal CTs, movement,
-and the enemy AI's target choice (it scores targets with 0x135348: expected damage * (0.5 + hit/200)).
+What raises `u+0x11c`, tie-breaks between equal CTs, the +5 SP after Change, and the enemy AI's movement and target
+choice (it scores targets with 0x135348: expected damage * (0.5 + hit/200)).

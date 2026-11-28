@@ -40,7 +40,8 @@ everything recorded after that frame is dropped and recording carries on from th
 
 Text: `PS2XMOV 1`, then `<vsync> <buttons> [lx ly rx ry]` lines. `<vsync>` counts vertical blanks from power-on;
 `<buttons>` is hex, 1 = held, PS2 bit order: 0 Select, 3 Start, 4 Up, 5 Right, 6 Down, 7 Left, 8 L2, 9 R2, 10 L1,
-11 R1, 12 Triangle, 13 Circle, 14 Cross, 15 Square. A line holds until the next; `#` starts a comment. So
+11 R1, 12 Triangle, 13 Circle, 14 Cross, 15 Square. The stick axes are hex too: `80` is centre, `00` left/up,
+`ff` right/down (decimal `128` would read as 0x28, a hard push). A line holds until the next; `#` starts a comment. So
 `2861 4000` / `2870 0000` holds Cross for 9 frames. Movies can be written or edited by hand or by a solver.
 
 ## Checking
