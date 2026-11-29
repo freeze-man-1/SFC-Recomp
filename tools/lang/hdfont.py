@@ -71,7 +71,15 @@ def find_ttf():
             return out
     except (OSError, subprocess.SubprocessError):
         pass
-    return FALLBACK_TTF if os.path.exists(FALLBACK_TTF) else None
+    if os.path.exists(FALLBACK_TTF):
+        return FALLBACK_TTF
+    # Windows' own Japanese fonts.
+    windir = os.environ.get('WINDIR', r'C:\Windows')
+    for name in ('YuGothR.ttc', 'meiryo.ttc', 'msgothic.ttc'):
+        path = os.path.join(windir, 'Fonts', name)
+        if os.path.exists(path):
+            return path
+    return None
 
 
 class Outline:

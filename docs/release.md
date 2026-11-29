@@ -57,10 +57,17 @@ sets still wins over the settings file.
 
 ### Languages
 
-The game is in Japanese. The release includes no translation: a translation is made from the game's script, so
-publishing one would need the rights holder's permission. A translation you build yourself (`lang/README.md`) shows up
-in the options' language list when its `lang/<code>/build` folder is next to the disc folder (the data folder's `lang`
-when you imported an image).
+The game is in Japanese, and the release includes no translation. A translation is made from the game's script,
+so this project does not publish one. Translations are shared separately as **language packs** (`.sfclang`). A pack
+holds only the translated lines, each tied to the place it replaces, with no Japanese text. In the launcher, under
+**3. Language**, choose **Add language pack…** or paste the pack's `https://` address. The launcher matches the
+pack to your disc, builds the language's game files from it (a few seconds) and switches the game to it. The
+options' language list (F10) shows it as well. Lines that don't match your disc (another release, a changed line)
+stay Japanese.
+
+Packs go to the data folder's `lang` (`settings.ini`: `[paths] lang_dir`). `sfc-launcher --add-language PACK|URL`
+does the same without the window. Sharper text at higher internal resolutions needs Python's Pillow
+(`pip install pillow`); without it the game's own pixel font is used.
 
 ## For maintainers: publishing
 
@@ -81,19 +88,30 @@ Before the first public push:
 2. **This repository.** Commit `overrides/clean/hand.h`, `hand.tsv` and `memory.h` (hand-written; the rest of
    `overrides/clean` is generated). Never commit `*.po`, `lang/*/build`, `recomp/`, `overrides/native_auto/`, `disc/`,
    `iso/`, `states/`, `tas/`.
-3. Run the check on both and fix anything it lists:
+3. Never put a language pack (`*.sfclang`) in this repository or a release; the check refuses them. Packs are
+   published on their own (`lang/README.md`, "Sharing a translation").
+4. Run the check on both and fix anything it lists:
 
    ```bash
    python3 tools/release/check_no_game_data.py --git . PS2Recomp
    ```
 
 The check also runs in CI, before the build and on every bundle. It refuses the disc's own files (by SHA-1, from
-`launcher/data/slpm_65967.sha1`), disc images, save states, translation catalogs and built language packs. It also
+`launcher/data/slpm_65967.sha1`), disc images, save states, translation catalogs, language packs and built
+languages. It also
 refuses code made from the game: recompiled functions, lifted native functions and VU1 programs.
 
 The hand-written overrides (`overrides/*.cpp`, `overrides/clean/hand.h`) are new code that reimplements what the game
 and its libraries do, in the way an emulator's high-level emulation does. They contain no code or data taken from the
 game. Keep them that way.
+
+### Icon
+
+`launcher/data/icon.png`, `icon.bmp` and `icon.ico` are original artwork drawn by `tools/release/make_icon.py`
+(an upright sword before a halo and a star). Nothing in them comes from the game or its packaging: no characters,
+logo or title lettering. Keep it that way if it is redrawn. The launcher and the game load `icon.bmp` as their window
+icon (`build_game.py` puts a copy next to `sfc-game`), and the Windows launcher carries `icon.ico` as its program
+icon.
 
 ### FFmpeg
 

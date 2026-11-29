@@ -139,9 +139,15 @@ def main():
         written.append(path)
         # High-resolution glyphs for scaled rendering (PS2X_GS_SCALE > 1); see hdfont.py.
         path = os.path.join(out_dir, 'HDFONT.BIN')
-        n, _, ttf = hdfont.build(font, path)
-        print('%d high-resolution glyphs from %s' % (n, ttf or 'the game font'))
-        written.append(path)
+        try:
+            n, _, ttf = hdfont.build(font, path)
+            print('%d high-resolution glyphs from %s' % (n, ttf or 'the game font'))
+            written.append(path)
+        except ImportError:
+            # Pillow is not installed: the game shows its own pixel font at every scale.
+            print('no high-resolution glyphs: Python has no Pillow (pip install pillow)')
+            if os.path.exists(path):
+                os.remove(path)
     # Drop archives left from an earlier build that no longer differ from the disc.
     keep = {os.path.normpath(p) for p in written}
     for root, _, names in os.walk(os.path.join(out_dir, 'JAPPACK')):

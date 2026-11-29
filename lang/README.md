@@ -47,6 +47,57 @@ PS2X_LANG=de tools/run_game.sh 600
 
 Run `update.py` again after the templates change; it keeps existing translations.
 
+## Making a translation from the release
+
+The release has the same tools, but not the templates: they quote the game's script, so each translator makes them
+from their own disc. Use the folders the launcher shows: `DISC` is the game files folder (step 1, for example
+`~/.local/share/sfc-recomp/disc`) and `LANG` is the data folder's `lang` (`~/.local/share/sfc-recomp/lang`;
+`%LOCALAPPDATA%\sfc-recomp\lang` on Windows). Run these from the release folder:
+
+```bash
+python3 tools/lang/extract.py --disc DISC --out LANG/template
+```
+
+```bash
+python3 tools/lang/update.py de --name Deutsch --lang LANG
+```
+
+Translate `LANG/de/*.po`, then build:
+
+```bash
+python3 tools/lang/build.py de --disc DISC --lang LANG
+```
+
+The language then shows in the launcher's list and in the game's options (F10), marked as your own translation.
+The launcher never removes or replaces it: adding a pack with the same code stops with a message instead, so
+rename the folder (and the code) if you want both. Run `extract.py` and `update.py` again after a release changes
+the templates; your translations are kept. On Windows use `py -3` in place of `python3`.
+
+## Sharing a translation
+
+The `.po` files quote the game's Japanese script (every `msgid`), so they are not published. Share a **language
+pack** instead: it holds only your translations, each tied to the place in the game's files it replaces and to a
+12-character hash of the Japanese there, never the Japanese itself.
+
+```bash
+python3 tools/lang/pack.py export en --version 1.0 --author "Your name"
+```
+
+This writes `sfc-lang-en.sfclang` (a zip: `pack.ini`, `entries.jsonl` and `lang/en/README.txt` when there is one).
+`export` refuses a translation that still contains Japanese characters, even a name left as it was; translate it or
+leave the entry empty so it stays Japanese in the game. `pack.py info FILE` shows a pack's details.
+
+Players add the pack in the launcher (**Add language pack…**, or its `https://` address), or with
+`python3 tools/lang/pack.py install FILE|URL --disc DIR --lang DIR`. Adding a newer version of an installed pack
+asks first (`--replace` on the command line); a folder holding a translation that was not installed from a pack
+is never overwritten. The installer reads the Japanese from their
+disc, places each translation where the place and the hash match, writes `lang/<code>/*.po` on their computer and
+runs `build.py`. Entries that don't match stay Japanese, and the installer says how many.
+
+Publish packs on their own (their own repository and releases), not in this project or its release bundles: the
+release check refuses `*.sfclang`. A translation of the game's script is the rights holder's to authorise; keeping it
+apart means the release itself carries nothing of the game.
+
 ## Sharp text at higher resolutions
 
 With `PS2X_GS_SCALE=2` (or 3, 4) the renderer replaces each character the game draws with a smooth, anti-aliased
@@ -85,5 +136,5 @@ game cuts most fields at ASCII spaces, so the builder writes spaces in one-word 
 U+00A0. The runtime's disc file server (`overrides/sfc_fs.cpp`, `Disc::layered`) serves any file found in the
 build folder in place of the disc's copy. The game code is not changed.
 
-Tools: `tools/lang/strpack.py` (archives), `xbf.py` (font), `hdfont.py` (high-resolution glyphs), `textfile.py` (text files), `catalog.py` (domains,
+Tools: `tools/lang/pack.py` (language packs), `strpack.py` (archives), `xbf.py` (font), `hdfont.py` (high-resolution glyphs), `textfile.py` (text files), `catalog.py` (domains,
 field kinds, limits, PO files), `layout.py` (room and wrapping), `extract.py`, `update.py`, `build.py`.

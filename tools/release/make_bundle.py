@@ -4,6 +4,7 @@
 Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmpeg DIR] [--archive NAME]
 
   DIR/sfc-launcher[.exe], DIR/data/slpm_65967.sha1   the start-up screen and the disc's known hashes
+  DIR/data/icon.bmp                                 its window icon
   DIR/bin/ps2_recomp[.exe]                          the MIPS-to-C++ recompiler
   DIR/tools, config, overrides, docs/function-census.csv
                                                     this repository's files (what git tracks or would track)
@@ -84,6 +85,7 @@ def main():
     shutil.copy2(a.launcher, os.path.join(out, "sfc-launcher" + exe))
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
     shutil.copy2(check.MANIFEST, os.path.join(out, "data", "slpm_65967.sha1"))
+    shutil.copy2(os.path.join(ROOT, "launcher", "data", "icon.bmp"), os.path.join(out, "data", "icon.bmp"))
     os.makedirs(os.path.join(out, "bin"), exist_ok=True)
     shutil.copy2(a.recomp, os.path.join(out, "bin", "ps2_recomp" + exe))
 

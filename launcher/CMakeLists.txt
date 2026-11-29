@@ -39,16 +39,20 @@ add_executable(sfc-launcher WIN32
     src/game_files.cpp
     ${PS2RECOMP_DIR}/ps2xRuntime/src/lib/ps2_settings.cpp
 )
+if(WIN32)
+    target_sources(sfc-launcher PRIVATE src/launcher.rc) # the program icon (data/icon.ico)
+endif()
 target_include_directories(sfc-launcher PRIVATE src ${PS2RECOMP_DIR}/ps2xRuntime/include)
 target_link_libraries(sfc-launcher PRIVATE launcher_imgui SDL3::SDL3-static)
 if(MSVC)
     target_compile_options(sfc-launcher PRIVATE /utf-8)
 endif()
 
-# The known hashes of SLPM-65967 next to the program (data/slpm_65967.sha1).
+# The known hashes of SLPM-65967 and the window icon next to the program (data/).
 add_custom_command(TARGET sfc-launcher POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:sfc-launcher>/data
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/data/slpm_65967.sha1 $<TARGET_FILE_DIR:sfc-launcher>/data/)
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/data/slpm_65967.sha1
+            ${CMAKE_CURRENT_SOURCE_DIR}/data/icon.bmp $<TARGET_FILE_DIR:sfc-launcher>/data/)
 
 include(CTest)
 if(BUILD_TESTING)

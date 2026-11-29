@@ -257,6 +257,9 @@ def main():
     shutil.copy2(program, dest)
     for lib in glob.glob(os.path.join(os.path.dirname(program), "*.dll")):
         shutil.copy2(lib, out)
+    icon = os.path.join(ROOT, "launcher", "data", "icon.bmp")  # the window icon (the host loads it if present)
+    if os.path.isfile(icon):
+        shutil.copy2(icon, os.path.join(out, "icon.bmp"))
     if ffmpeg and not WINDOWS and os.path.isdir(ffmpeg_pc):
         libdir = os.path.join(FFMPEG_DIR, "lib")
         for lib in glob.glob(os.path.join(libdir, "lib*.so*")) + glob.glob(os.path.join(libdir, "lib*.dylib")):

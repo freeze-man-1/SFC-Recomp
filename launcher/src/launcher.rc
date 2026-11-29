@@ -1,0 +1,2 @@
+// The program icon for Windows (tools/release/make_icon.py draws it).
+1 ICON "../data/icon.ico"

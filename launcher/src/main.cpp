@@ -21,6 +21,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <functional>
 #include <mutex>
@@ -188,9 +189,19 @@ namespace
 
         Job filesJob;
         Job buildJob;
+        Job langJob;
+        char packUrl[512] = "";
+        std::string removeCode; // language waiting for "Remove?" to be confirmed
+        std::optional<std::pair<std::string, std::string>> replaceAsk; // {pack source, question} from pack.py
 
+        enum class Pick
+        {
+            Folder,
+            Iso,
+            Pack
+        };
         std::mutex dialogMutex;
-        std::optional<std::pair<bool, std::string>> dialogResult; // {isIso, path}
+        std::optional<std::pair<Pick, std::string>> dialogResult;
 
         bool autoScroll = true;
         bool launched = false;
@@ -302,81 +313,98 @@ namespace
         });
     }
 
+    // Runs a Python script, puts its output in the job's log and reads the "@@step", "@@done <value>" and
+    // "@@error <message>" lines. Returns the exit code; *done and *error get the last of those lines.
+    int runPython(Job &job, const std::vector<std::string> &python, const std::vector<std::string> &scriptArgs,
+                  std::string &done, std::string &error, std::string *confirm = nullptr)
+    {
+        std::vector<std::string> args = python;
+        args.insert(args.end(), scriptArgs.begin(), scriptArgs.end());
+        std::vector<const char *> argv;
+        for (const auto &a : args)
+            argv.push_back(a.c_str());
+        argv.push_back(nullptr);
+        job.addLog("$ " + [&] { std::string s; for (const auto &a : args) s += a + " "; return s; }());
+
+        SDL_Environment *env = SDL_CreateEnvironment(true);
+        SDL_SetEnvironmentVariable(env, "PYTHONUNBUFFERED", "1", true);
+        SDL_SetEnvironmentVariable(env, "PYTHONIOENCODING", "utf-8", true);
+        SDL_PropertiesID props = SDL_CreateProperties();
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv.data());
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env);
+        SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_NULL);
+        SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+        SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+        SDL_Process *proc = SDL_CreateProcessWithProperties(props);
+        SDL_DestroyProperties(props);
+        SDL_DestroyEnvironment(env);
+        if (!proc)
+        {
+            error = std::string("Could not start Python: ") + SDL_GetError();
+            return -1;
+        }
+        job.process = proc;
+        SDL_IOStream *out_stream = SDL_GetProcessOutput(proc);
+        std::string pending;
+        char buf[4096];
+        for (;;)
+        {
+            const size_t n = SDL_ReadIO(out_stream, buf, sizeof(buf));
+            if (n == 0)
+            {
+                if (SDL_GetIOStatus(out_stream) == SDL_IO_STATUS_NOT_READY)
+                {
+                    SDL_Delay(20);
+                    continue;
+                }
+                break;
+            }
+            pending.append(buf, n);
+            for (size_t nl; (nl = pending.find_first_of("\r\n")) != std::string::npos;)
+            {
+                std::string line = pending.substr(0, nl);
+                pending.erase(0, nl + 1);
+                if (line.empty())
+                    continue;
+                if (line.rfind("@@step ", 0) == 0)
+                {
+                    std::lock_guard lock(job.mutex);
+                    job.step = line.substr(7);
+                }
+                else if (line.rfind("@@done ", 0) == 0)
+                    done = line.substr(7);
+                else if (line.rfind("@@error ", 0) == 0)
+                    error = line.substr(8);
+                else if (confirm && line.rfind("@@confirm ", 0) == 0)
+                    *confirm = line.substr(10);
+                // Compiler progress: "[ 42%]" (Make) or "[123/4567]" (Ninja).
+                unsigned a = 0, b = 0;
+                if (std::sscanf(line.c_str(), "[%u/%u]", &a, &b) == 2 && b > 0)
+                    job.progress.done = a, job.progress.total = b;
+                else if (std::sscanf(line.c_str(), "[%u%%]", &a) == 1)
+                    job.progress.done = a, job.progress.total = 100;
+                job.addLog(line);
+            }
+        }
+        int code = -1;
+        SDL_WaitProcess(proc, true, &code);
+        job.process = nullptr;
+        SDL_DestroyProcess(proc);
+        return code;
+    }
+
     void startBuild(App &app)
     {
         const auto python = pythonCommand();
         app.buildJob.start("Building the game", [&app, python](Job &job) {
             if (python.empty())
                 return job.finish(false, "Python 3 was not found. Install it (python.org), then try again.");
-            std::vector<std::string> args = python;
             const fs::path out = app.root / "game";
-            for (std::string a : {pathToUtf8(app.root / "tools" / "setup" / "build_game.py"), std::string("--elf"),
-                                  pathToUtf8(discDir() / settings().get("game.elf", kElf)), std::string("--out"), pathToUtf8(out)})
-                args.push_back(a);
-            std::vector<const char *> argv;
-            for (const auto &a : args)
-                argv.push_back(a.c_str());
-            argv.push_back(nullptr);
-            job.addLog("$ " + [&] { std::string s; for (const auto &a : args) s += a + " "; return s; }());
-
-            SDL_Environment *env = SDL_CreateEnvironment(true);
-            SDL_SetEnvironmentVariable(env, "PYTHONUNBUFFERED", "1", true);
-            SDL_PropertiesID props = SDL_CreateProperties();
-            SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv.data());
-            SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env);
-            SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_NULL);
-            SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
-            SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
-            SDL_Process *proc = SDL_CreateProcessWithProperties(props);
-            SDL_DestroyProperties(props);
-            SDL_DestroyEnvironment(env);
-            if (!proc)
-                return job.finish(false, std::string("Could not start Python: ") + SDL_GetError());
-            job.process = proc;
-            SDL_IOStream *out_stream = SDL_GetProcessOutput(proc);
-            std::string pending, program, error;
-            char buf[4096];
-            for (;;)
-            {
-                const size_t n = SDL_ReadIO(out_stream, buf, sizeof(buf));
-                if (n == 0)
-                {
-                    if (SDL_GetIOStatus(out_stream) == SDL_IO_STATUS_NOT_READY)
-                    {
-                        SDL_Delay(20);
-                        continue;
-                    }
-                    break;
-                }
-                pending.append(buf, n);
-                for (size_t nl; (nl = pending.find_first_of("\r\n")) != std::string::npos;)
-                {
-                    std::string line = pending.substr(0, nl);
-                    pending.erase(0, nl + 1);
-                    if (line.empty())
-                        continue;
-                    if (line.rfind("@@step ", 0) == 0)
-                    {
-                        std::lock_guard lock(job.mutex);
-                        job.step = line.substr(7);
-                    }
-                    else if (line.rfind("@@done ", 0) == 0)
-                        program = line.substr(7);
-                    else if (line.rfind("@@error ", 0) == 0)
-                        error = line.substr(8);
-                    // Compiler progress: "[ 42%]" (Make) or "[123/4567]" (Ninja).
-                    unsigned a = 0, b = 0;
-                    if (std::sscanf(line.c_str(), "[%u/%u]", &a, &b) == 2 && b > 0)
-                        job.progress.done = a, job.progress.total = b;
-                    else if (std::sscanf(line.c_str(), "[%u%%]", &a) == 1)
-                        job.progress.done = a, job.progress.total = 100;
-                    job.addLog(line);
-                }
-            }
-            int code = -1;
-            SDL_WaitProcess(proc, true, &code);
-            job.process = nullptr;
-            SDL_DestroyProcess(proc);
+            std::string program, error;
+            const int code = runPython(job, python,
+                                       {pathToUtf8(app.root / "tools" / "setup" / "build_game.py"), "--elf",
+                                        pathToUtf8(discDir() / settings().get("game.elf", kElf)), "--out", pathToUtf8(out)},
+                                       program, error);
             if (job.progress.cancel)
                 return job.finish(false, "Cancelled.");
             if (code != 0 || program.empty())
@@ -385,6 +413,70 @@ namespace
             ps2x::settings::saveGlobal();
             job.finish(true, "Built " + program);
         });
+    }
+
+    // ---- language packs ---------------------------------------------------------------------------------------
+    // A pack (.sfclang) holds a translation without the game's own text; tools/lang/pack.py matches it to the
+    // player's disc and builds the language's game files into <lang dir>/<code>/build. No pack comes with the
+    // release and the launcher names none: the player brings the file or its address.
+
+    fs::path langDir()
+    {
+        const std::string d = settings().get("paths.lang_dir");
+        return d.empty() ? ps2x::settings::dataDir() / "lang" : pathFromUtf8(d);
+    }
+
+    void startInstallPack(App &app, const std::string &source, bool replace = false)
+    {
+        const auto python = pythonCommand();
+        app.langJob.start("Adding the language pack", [&app, python, source, replace](Job &job) {
+            if (python.empty())
+                return job.finish(false, "Python 3 was not found. Install it (python.org), then try again.");
+            const fs::path dir = langDir();
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            std::string code, error, question;
+            std::vector<std::string> args = {pathToUtf8(app.root / "tools" / "lang" / "pack.py"), "install", source,
+                                             "--disc", pathToUtf8(discDir()), "--lang", pathToUtf8(dir)};
+            if (replace)
+                args.push_back("--replace");
+            const int rc = runPython(job, python, args, code, error, &question);
+            if (job.progress.cancel)
+                return job.finish(false, "Cancelled.");
+            if (rc == 3 && !question.empty())
+            {
+                // The same language is installed from another pack: the player decides.
+                std::lock_guard lock(app.dialogMutex);
+                app.replaceAsk = std::make_pair(source, question);
+                return job.finish(false, "");
+            }
+            if (rc != 0 || code.empty())
+                return job.finish(false, error.empty() ? "Adding the pack failed (exit " + std::to_string(rc) + "); see the log." : error);
+            if (settings().get("paths.lang_dir").empty())
+                settings().set("paths.lang_dir", pathToUtf8(dir));
+            settings().set("game.language", code);
+            ps2x::settings::saveGlobal();
+            std::string placed;
+            {
+                std::lock_guard lock(job.mutex);
+                for (const auto &l : job.log)
+                    if (l.find(" translations placed;") != std::string::npos)
+                        placed = l;
+            }
+            job.finish(true, "Added. The game now starts in this language (change it below or in the game's options)." +
+                                 (placed.empty() ? std::string() : "\n" + placed));
+        });
+    }
+
+    void removeLanguage(const std::string &code)
+    {
+        if (code.empty() || code == "ja" || code.find_first_of("/\\.") != std::string::npos)
+            return;
+        std::error_code ec;
+        fs::remove_all(langDir() / pathFromUtf8(code), ec);
+        if (settings().get("game.language") == code)
+            settings().set("game.language", "ja");
+        ps2x::settings::saveGlobal();
     }
 
     bool launchGame(App &app)
@@ -408,14 +500,14 @@ namespace
     void SDLCALL onDialog(void *user, const char *const *files, int filter)
     {
         (void)filter;
-        auto *pending = static_cast<std::pair<App *, bool> *>(user);
+        auto *pending = static_cast<std::pair<App *, App::Pick> *>(user);
         App &app = *pending->first;
-        const bool iso = pending->second;
+        const App::Pick kind = pending->second;
         delete pending;
         if (!files || !files[0])
             return;
         std::lock_guard lock(app.dialogMutex);
-        app.dialogResult = std::make_pair(iso, std::string(files[0]));
+        app.dialogResult = std::make_pair(kind, std::string(files[0]));
     }
 
     // Grey text that wraps (paths can be long).
@@ -451,21 +543,23 @@ namespace
     void drawUi(App &app, SDL_Window *window)
     {
         {
-            std::optional<std::pair<bool, std::string>> picked;
+            std::optional<std::pair<App::Pick, std::string>> picked;
             {
                 std::lock_guard lock(app.dialogMutex);
                 picked.swap(app.dialogResult);
             }
             if (picked)
             {
-                if (picked->first)
+                if (picked->first == App::Pick::Iso)
                     startImportIso(app, pathFromUtf8(picked->second));
-                else
+                else if (picked->first == App::Pick::Folder)
                     startCheckFolder(app, pathFromUtf8(picked->second));
+                else
+                    startInstallPack(app, picked->second);
             }
         }
         static bool wasRunning = false;
-        const bool filesBusy = app.filesJob.running, buildBusy = app.buildJob.running;
+        const bool filesBusy = app.filesJob.running, buildBusy = app.buildJob.running, langBusy = app.langJob.running;
         if (wasRunning && !filesBusy)
             refreshFiles(app);
         wasRunning = filesBusy;
@@ -489,15 +583,15 @@ namespace
         ImGui::TextColored(colors[static_cast<int>(app.files)], "%s", app.filesMessage.c_str());
         if (!discDir().empty())
             note(pathToUtf8(discDir()));
-        ImGui::BeginDisabled(filesBusy || buildBusy);
+        ImGui::BeginDisabled(filesBusy || buildBusy || langBusy);
         if (ImGui::Button("Choose disc image (.iso)..."))
         {
             static const SDL_DialogFileFilter filters[] = {{"PS2 disc image", "iso"}, {"All files", "*"}};
-            SDL_ShowOpenFileDialog(onDialog, new std::pair<App *, bool>(&app, true), window, filters, 2, nullptr, false);
+            SDL_ShowOpenFileDialog(onDialog, new std::pair<App *, App::Pick>(&app, App::Pick::Iso), window, filters, 2, nullptr, false);
         }
         ImGui::SameLine();
         if (ImGui::Button("Choose disc folder..."))
-            SDL_ShowOpenFolderDialog(onDialog, new std::pair<App *, bool>(&app, false), window, nullptr, false);
+            SDL_ShowOpenFolderDialog(onDialog, new std::pair<App *, App::Pick>(&app, App::Pick::Folder), window, nullptr, false);
         if (app.files == App::Files::Unchecked)
         {
             ImGui::SameLine();
@@ -529,7 +623,7 @@ namespace
             ImGui::TextWrapped("Built: %s", pathToUtf8(programPath()).c_str());
             ImGui::PopStyleColor();
         }
-        ImGui::BeginDisabled(filesBusy || buildBusy || app.files != App::Files::Ready);
+        ImGui::BeginDisabled(filesBusy || buildBusy || langBusy || app.files != App::Files::Ready);
         if (ImGui::Button(programBuilt() ? "Rebuild" : "Build"))
             startBuild(app);
         ImGui::EndDisabled();
@@ -572,8 +666,134 @@ namespace
             ImGui::EndChild();
         }
 
-        ImGui::SeparatorText("3. Play");
-        const bool canPlay = app.files == App::Files::Ready && programBuilt() && !buildBusy && !filesBusy;
+        ImGui::SeparatorText("3. Language (optional)");
+        {
+            const auto langs = ps2x::settings::availableLanguages(langDir());
+            std::string current = settings().get("game.language", "ja");
+            if (std::none_of(langs.begin(), langs.end(), [&](const auto &l) { return l.code == current; }))
+                current = "ja";
+            ImGui::TextWrapped("The game is in Japanese. A language pack adds a translation made by someone else; none "
+                               "comes with this release. A pack holds only the translated text: it is matched to your "
+                               "disc and built from it here.");
+            std::string currentName = "Japanese (original)";
+            for (const auto &l : langs)
+                if (l.code == current)
+                    currentName = l.name;
+            ImGui::SetNextItemWidth(260);
+            ImGui::BeginDisabled(langBusy);
+            if (ImGui::BeginCombo("Language", currentName.c_str()))
+            {
+                for (const auto &l : langs)
+                    if (ImGui::Selectable(l.name.c_str(), l.code == current))
+                    {
+                        settings().set("game.language", l.code);
+                        ps2x::settings::saveGlobal();
+                    }
+                ImGui::EndCombo();
+            }
+            for (const auto &l : langs)
+            {
+                if (l.code == "ja")
+                    continue;
+                const fs::path packIni = langDir() / pathFromUtf8(l.code) / "pack.ini";
+                std::error_code ec;
+                if (!fs::exists(packIni, ec))
+                {
+                    // Made on this computer (tools/lang): the launcher never removes or replaces it.
+                    ImGui::BulletText("%s (%s), your own translation", l.name.c_str(), l.code.c_str());
+                    continue;
+                }
+                ps2x::settings::Settings packInfo;
+                packInfo.load(packIni);
+                const std::string version = packInfo.get("version");
+                const std::string author = packInfo.get("author");
+                ImGui::BulletText("%s (%s)%s%s", l.name.c_str(), l.code.c_str(),
+                                  version.empty() ? "" : (", version " + version).c_str(),
+                                  author.empty() ? "" : (", by " + author).c_str());
+                ImGui::SameLine();
+                ImGui::PushID(l.code.c_str());
+                if (ImGui::SmallButton("Remove"))
+                {
+                    app.removeCode = l.code;
+                    ImGui::OpenPopup("remove");
+                }
+                if (ImGui::BeginPopupModal("remove", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+                {
+                    ImGui::Text("Remove %s? You can add the pack again later.", l.name.c_str());
+                    if (ImGui::Button("Remove"))
+                    {
+                        removeLanguage(app.removeCode);
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Keep"))
+                        ImGui::CloseCurrentPopup();
+                    ImGui::EndPopup();
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndDisabled();
+            ImGui::BeginDisabled(langBusy || filesBusy || app.files != App::Files::Ready);
+            if (ImGui::Button("Add language pack (.sfclang)..."))
+            {
+                static const SDL_DialogFileFilter filters[] = {{"Language pack", "sfclang"}, {"All files", "*"}};
+                SDL_ShowOpenFileDialog(onDialog, new std::pair<App *, App::Pick>(&app, App::Pick::Pack), window, filters, 2, nullptr, false);
+            }
+            ImGui::SetNextItemWidth(-160);
+            ImGui::InputTextWithHint("##packurl", "or paste the pack's https:// address", app.packUrl, sizeof(app.packUrl));
+            ImGui::SameLine();
+            const bool urlOk = std::strncmp(app.packUrl, "https://", 8) == 0;
+            ImGui::BeginDisabled(!urlOk);
+            if (ImGui::Button("Download and add"))
+                startInstallPack(app, app.packUrl);
+            ImGui::EndDisabled();
+            ImGui::EndDisabled();
+            if (app.files != App::Files::Ready)
+                note("Choose your game files first: a pack is built from them.");
+            {
+                std::optional<std::pair<std::string, std::string>> ask;
+                {
+                    std::lock_guard lock(app.dialogMutex);
+                    ask = app.replaceAsk;
+                }
+                if (ask && !langBusy)
+                {
+                    if (!ImGui::IsPopupOpen("replace"))
+                        ImGui::OpenPopup("replace");
+                    if (ImGui::BeginPopupModal("replace", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+                    {
+                        ImGui::TextUnformatted(ask->second.c_str());
+                        const bool yes = ImGui::Button("Replace");
+                        ImGui::SameLine();
+                        const bool no = ImGui::Button("Keep the installed one");
+                        if (yes || no)
+                        {
+                            {
+                                std::lock_guard lock(app.dialogMutex);
+                                app.replaceAsk.reset();
+                            }
+                            ImGui::CloseCurrentPopup();
+                            if (yes)
+                                startInstallPack(app, ask->first, true);
+                        }
+                        ImGui::EndPopup();
+                    }
+                }
+            }
+            if (langBusy)
+            {
+                {
+                    std::lock_guard lock(app.langJob.mutex);
+                    ImGui::TextUnformatted(app.langJob.step.c_str());
+                }
+                progressBar(app.langJob);
+            }
+            else
+                drawResult(app.langJob);
+        }
+
+        ImGui::SeparatorText("4. Play");
+        const bool canPlay = app.files == App::Files::Ready && programBuilt() && !buildBusy && !filesBusy && !langBusy;
         ImGui::BeginDisabled(!canPlay);
         if (ImGui::Button("Play", ImVec2(200, 0)) || (canPlay && ImGui::IsKeyPressed(ImGuiKey_Enter, false)))
             app.launched = launchGame(app);
@@ -626,6 +846,36 @@ namespace
             std::printf("%s: %s\n", app.buildJob.success ? "ok" : "FAILED", app.buildJob.result.c_str());
             return app.buildJob.success ? 0 : 1;
         }
+        if (cmd == "--add-language" && (argc == 3 || (argc == 4 && std::string(argv[3]) == "--replace")))
+        {
+            // What "Add language pack" does, without the window.
+            std::string error;
+            if (!game_files::loadManifest(manifestPath, app.manifest, error))
+            {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+            refreshFiles(app);
+            if (app.files != App::Files::Ready)
+            {
+                std::fprintf(stderr, "game files not ready: %s\n", app.filesMessage.c_str());
+                return 2;
+            }
+            startInstallPack(app, argv[2], argc == 4);
+            while (app.langJob.running)
+                SDL_Delay(100);
+            app.langJob.thread.join();
+            std::lock_guard lock(app.langJob.mutex);
+            for (const auto &l : app.langJob.log)
+                std::printf("%s\n", l.c_str());
+            if (app.replaceAsk)
+            {
+                std::printf("%s (add --replace to replace it)\n", app.replaceAsk->second.c_str());
+                return 3;
+            }
+            std::printf("%s: %s\n", app.langJob.success ? "ok" : "FAILED", app.langJob.result.c_str());
+            return app.langJob.success ? 0 : 1;
+        }
         if (cmd == "--hash-tree" && argc == 3)
         {
             std::vector<fs::path> files;
@@ -669,7 +919,7 @@ namespace
             std::printf("%s\n", r.ok ? "ok" : "FAILED");
             return r.ok ? 0 : 1;
         }
-        std::fprintf(stderr, "usage: sfc-launcher [--extract ISO DIR | --check DIR | --hash-tree DIR | --build]\n");
+        std::fprintf(stderr, "usage: sfc-launcher [--extract ISO DIR | --check DIR | --hash-tree DIR | --build | --add-language PACK|URL [--replace]]\n");
         return 2;
     }
 }
@@ -705,6 +955,13 @@ int main(int argc, char **argv)
         return 1;
     }
     SDL_SetRenderVSync(renderer, 1);
+    for (const fs::path &p : {ps2x::settings::executableDir() / "data" / "icon.bmp", app.root / "launcher" / "data" / "icon.bmp"})
+        if (SDL_Surface *icon = SDL_LoadBMP(pathToUtf8(p).c_str()))
+        {
+            SDL_SetWindowIcon(window, icon);
+            SDL_DestroySurface(icon);
+            break;
+        }
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
