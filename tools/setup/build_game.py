@@ -173,7 +173,10 @@ def configure(build_dir, env, ffmpeg, build_recomp):
     cmd = ["cmake", "-S", PS2RECOMP, "-B", build_dir, f"-DPS2X_BUILD_RECOMP={'ON' if build_recomp else 'OFF'}",
            "-DPS2X_BUILD_ANALYZER=OFF", "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF",
            "-DPS2X_HOST_BACKEND=sdl3", f"-DPS2X_ENABLE_FFMPEG={'ON' if ffmpeg else 'OFF'}",
-           "-DPS2X_GLOB_CONFIGURE_DEPENDS=OFF"]  # configure() runs again after the files are placed
+           "-DPS2X_GLOB_CONFIGURE_DEPENDS=OFF",  # configure() runs again after the files are placed
+           # Per-frame debug lines and a check in every recompiled function call: they cost speed, most of all on
+           # Windows, where the console window shown for them held the game back. PS2X_LOG_FILE still takes a log.
+           "-DPS2X_ENABLE_AGRESSIVE_LOGS=OFF", "-DPS2X_SHOW_WINDOWS_CONSOLE=OFF"]
     if ffmpeg and WINDOWS and os.path.isdir(os.path.join(FFMPEG_DIR, "include")):
         cmd.append("-DPS2X_FFMPEG_DIR=" + FFMPEG_DIR.replace("\\", "/"))
     fresh = not os.path.exists(os.path.join(build_dir, "CMakeCache.txt"))
