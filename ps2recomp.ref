@@ -1,3 +1,3 @@
 # Commit of the PS2Recomp fork the release builds against (CI checks it out; see .github/workflows/release.yml).
 # It must be a commit whose tracked files pass tools/release/check_no_game_data.py --git PS2Recomp.
-17f0dad306e0f516d771745f1d0270a2fd28511b
+94016f0330a40d0c5b10ace61309cd4c6d1a65eb
