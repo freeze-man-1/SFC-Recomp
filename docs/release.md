@@ -16,9 +16,9 @@ You need:
 - Tools to build the game:
   - **Linux:** Python 3.9+, CMake 3.21+ and GCC 13+ or Clang 17+. Ubuntu 24.04, for example:
     `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev`.
-  - **Windows:** Python 3.9+ (python.org), CMake 3.21+, and Visual Studio 2022 or its Build Tools with
-    "Desktop development with C++". Start the launcher from a "x64 Native Tools Command Prompt" so the compiler is
-    found. The game asks the graphics driver for an OpenGL ES 3 context; current NVIDIA, AMD and Intel drivers
+  - **Windows:** nothing to install. The release carries the open-source tools it builds with in `deps/toolchain`:
+    llvm-mingw (Clang with the MinGW-w64 runtime), CMake, Ninja and Python (see "Windows toolchain" below). The
+    game asks the graphics driver for an OpenGL ES 3 context; current NVIDIA, AMD and Intel drivers
     give one. If yours does not, the game says which functions are missing: putting ANGLE's `libEGL.dll` and
     `libGLESv2.dll` (from a Chrome or Edge install, for example) next to `sfc-game.exe` may help, though this is
     untested.
@@ -132,9 +132,22 @@ CI builds it on each platform and caches it. Locally:
 python3 tools/release/build_ffmpeg.py
 ```
 
-On Windows, run it from a shell that has both the Visual Studio environment and MSYS2's `bash` and `make`, with
-MSYS2's `link.exe` removed or renamed. Without `deps/ffmpeg`, `build_game.py` falls back to the system's FFmpeg
+On Windows it builds with llvm-mingw (`deps/toolchain`, or llvm-mingw's `bin` on `PATH`) under MSYS2's `bash` and
+`make`. On Linux, `--windows` cross-builds the Windows libraries with llvm-mingw's `bin` on `PATH`. Without `deps/ffmpeg`, `build_game.py` falls back to the system's FFmpeg
 development files on Linux and to a prebuilt download on Windows.
+
+### Windows toolchain
+
+The Windows bundle's `deps/toolchain` holds unchanged releases of llvm-mingw, CMake, Ninja and Python (the python.org
+NuGet build), fetched by `tools/release/fetch_toolchain.py`, which pins each one's version and SHA-256. Its
+`README.txt` names their licenses (Apache 2.0 with LLVM exceptions, ZPL and MIT for MinGW-w64, BSD 3-Clause, Apache
+2.0, PSF) and their sources; each license file is inside its folder. None of them is GPL. Only llvm-mingw's x86-64
+target is kept, which leaves it at about 530 MB unpacked; the whole toolchain adds about 250 MB to the zip.
+
+When `deps/toolchain` is there, the launcher runs `build_game.py` with its Python, and `build_game.py` puts its Clang,
+CMake and Ninja first on `PATH` and links the game with `-static`, so `sfc-game.exe` needs only FFmpeg's DLLs. CI
+builds the Windows recompiler, runtime and launcher with the same toolchain. To update a tool, change its version
+and SHA-256 in that script (GitHub shows a release asset's SHA-256 as its digest).
 
 ### What the player's build does
 

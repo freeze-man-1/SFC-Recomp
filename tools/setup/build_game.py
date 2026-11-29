@@ -15,7 +15,8 @@ Usage: build_game.py --elf <disc folder>/SLPM_659.67 [--out DIR] [--build-dir DI
 
 Progress lines start with "@@" (the launcher shows them): "@@step <n>/<total> <text>", "@@done <program path>" and
 "@@error <text>". Everything else is tool output. Needs Python 3.9+, CMake 3.21+ and a C++20 compiler (GCC 13+, Clang
-17+ or Visual Studio 2022); Ninja is used when it is installed.
+17+ or Visual Studio 2022); Ninja is used when it is installed. On Windows the release carries its own (deps/toolchain:
+llvm-mingw, CMake, Ninja, Python; tools/release/fetch_toolchain.py), and that is used whenever it is there.
 """
 import argparse
 import glob
@@ -31,6 +32,7 @@ import time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PS2RECOMP = os.path.join(ROOT, "PS2Recomp")
 FFMPEG_DIR = os.path.join(ROOT, "deps", "ffmpeg")
+TOOLCHAIN = os.path.join(ROOT, "deps", "toolchain")
 RUNTIME = os.path.join(PS2RECOMP, "ps2xRuntime")
 RUNNER = os.path.join(RUNTIME, "src", "runner")
 RECOMP_OUT = os.path.join(ROOT, "recomp", "output")
@@ -39,6 +41,9 @@ ELF_NAME = "SLPM_659.67"
 ELF_SHA1 = "d4420963b378733bc4dce6e144921c67724ffbc1"  # SLPM_659.67 of SLPM-65967 (launcher/data/slpm_65967.sha1)
 WINDOWS = os.name == "nt"
 EXE = ".exe" if WINDOWS else ""
+# The release's own compiler on Windows (Clang for MinGW-w64), used like GCC or Clang elsewhere.
+BUNDLED = WINDOWS and os.path.isfile(os.path.join(TOOLCHAIN, "llvm-mingw", "bin", "clang++.exe"))
+CMAKE = "cmake"
 STEPS = 6
 
 
@@ -115,10 +120,20 @@ def configure(build_dir, env, ffmpeg, build_recomp):
            "-DPS2X_HOST_BACKEND=sdl3", f"-DPS2X_ENABLE_FFMPEG={'ON' if ffmpeg else 'OFF'}"]
     if ffmpeg and WINDOWS and os.path.isdir(os.path.join(FFMPEG_DIR, "include")):
         cmd.append("-DPS2X_FFMPEG_DIR=" + FFMPEG_DIR.replace("\\", "/"))
-    if not os.path.exists(os.path.join(build_dir, "CMakeCache.txt")) and shutil.which("ninja"):
+    fresh = not os.path.exists(os.path.join(build_dir, "CMakeCache.txt"))
+    ninja = shutil.which("ninja", path=env.get("PATH"))
+    if fresh and ninja:
         cmd += ["-G", "Ninja"]
-    if WINDOWS:
-        cmd += ["-A", "x64"] if not shutil.which("ninja") and not os.path.exists(os.path.join(build_dir, "CMakeCache.txt")) else []
+    if BUNDLED:
+        # As below, plus a self-contained program: libc++ and winpthreads linked in, so only FFmpeg's DLLs go with it.
+        if fresh:
+            cmd += ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
+        cmd += ["-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+                "-DCMAKE_C_FLAGS=-march=x86-64-v3", "-DCMAKE_CXX_FLAGS=-march=x86-64-v3",
+                "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g0 -DNDEBUG", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g0 -DNDEBUG",
+                "-DCMAKE_EXE_LINKER_FLAGS=-static"]
+    elif WINDOWS:
+        cmd += ["-A", "x64"] if not ninja and fresh else []
     else:
         # RelWithDebInfo without line tables: the Release configuration adds link-time optimisation, which takes
         # half an hour and gigabytes of memory for the recompiled code. -march=x86-64-v3 (AVX2) is what the runtime's
@@ -126,12 +141,12 @@ def configure(build_dir, env, ffmpeg, build_recomp):
         cmd += ["-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DCMAKE_BUILD_RPATH=$ORIGIN",
                 "-DCMAKE_C_FLAGS=-march=x86-64-v3", "-DCMAKE_CXX_FLAGS=-march=x86-64-v3",
                 "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g0 -DNDEBUG", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g0 -DNDEBUG"]
-    run(cmd + fetchcontent_args(), env=env)
+    run([CMAKE] + cmd[1:] + fetchcontent_args(), env=env)
 
 
 def build(build_dir, target, jobs, env):
-    cmd = ["cmake", "--build", build_dir, "--target", target, "--parallel", str(jobs)]
-    if WINDOWS:
+    cmd = [CMAKE, "--build", build_dir, "--target", target, "--parallel", str(jobs)]
+    if WINDOWS and not BUNDLED:
         cmd += ["--config", "RelWithDebInfo"]
     run(cmd, env=env)
 
@@ -159,9 +174,18 @@ def main():
         fail(f"{elf} not found")
     if not a.skip_elf_check and sha1(elf) != ELF_SHA1:
         fail(f"{elf} is not the SLPM-65967 game program this build expects (SHA-1 {ELF_SHA1})")
-    for tool in ("cmake",):
-        if not shutil.which(tool):
-            fail(f"{tool} is not installed (see the README's build requirements)")
+    env = dict(os.environ)
+    if BUNDLED:
+        tools = [os.path.join(TOOLCHAIN, "llvm-mingw", "bin"), os.path.join(TOOLCHAIN, "cmake", "bin"),
+                 os.path.join(TOOLCHAIN, "ninja")]
+        env["PATH"] = os.pathsep.join(tools + [env.get("PATH", "")])
+        env.pop("CC", None)
+        env.pop("CXX", None)
+        print(f"using the bundled toolchain in {TOOLCHAIN}", flush=True)
+    global CMAKE
+    CMAKE = shutil.which("cmake", path=env.get("PATH"))  # by full path: Windows looks up programs in our own PATH
+    if not CMAKE:
+        fail("cmake is not installed (see the README's build requirements)")
     if platform.machine().lower() not in ("x86_64", "amd64"):
         fail("the runtime needs an x86-64 processor with AVX2")
 
@@ -171,7 +195,6 @@ def main():
     if not os.path.exists(local_elf) or sha1(local_elf) != sha1(elf):
         shutil.copy2(elf, local_elf)
 
-    env = dict(os.environ)
     # Movies need FFmpeg: deps/ffmpeg, the release's own LGPL build (tools/release/build_ffmpeg.py). Without it, on
     # Windows CMake downloads a prebuilt one and elsewhere the system's development packages are used (libavcodec-dev
     # libavformat-dev libswscale-dev libswresample-dev or the like). With neither, the movies are skipped.

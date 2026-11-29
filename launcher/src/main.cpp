@@ -86,9 +86,19 @@ namespace
         return std::nullopt;
     }
 
-    std::vector<std::string> pythonCommand()
+    bool hasBundledToolchain(const fs::path &root)
+    {
+        std::error_code ec;
+        return fs::is_regular_file(root / "deps" / "toolchain" / "llvm-mingw" / "bin" / "clang++.exe", ec);
+    }
+
+    std::vector<std::string> pythonCommand([[maybe_unused]] const fs::path &root)
     {
 #if defined(_WIN32)
+        // The Windows release carries its own Python with the compiler (deps/toolchain); build_game.py uses the rest.
+        std::error_code ec;
+        if (const fs::path p = root / "deps" / "toolchain" / "python" / "python.exe"; fs::is_regular_file(p, ec))
+            return {pathToUtf8(p)};
         if (auto p = findOnPath({"py.exe"}))
             return {pathToUtf8(*p), "-3"};
         for (const char *n : {"python.exe", "python3.exe"})
@@ -395,7 +405,7 @@ namespace
 
     void startBuild(App &app)
     {
-        const auto python = pythonCommand();
+        const auto python = pythonCommand(app.root);
         app.buildJob.start("Building the game", [&app, python](Job &job) {
             if (python.empty())
                 return job.finish(false, "Python 3 was not found. Install it (python.org), then try again.");
@@ -428,7 +438,7 @@ namespace
 
     void startInstallPack(App &app, const std::string &source, bool replace = false)
     {
-        const auto python = pythonCommand();
+        const auto python = pythonCommand(app.root);
         app.langJob.start("Adding the language pack", [&app, python, source, replace](Job &job) {
             if (python.empty())
                 return job.finish(false, "Python 3 was not found. Install it (python.org), then try again.");
@@ -616,9 +626,14 @@ namespace
             drawResult(app.filesJob);
 
         ImGui::SeparatorText("2. Build the game");
-        ImGui::TextWrapped("The game's code is converted and compiled on this computer from your disc; nothing of the game "
-                           "comes with this download. It needs Python 3, CMake and a C++ compiler, and takes from about 15 "
-                           "minutes to an hour.");
+        if (hasBundledToolchain(app.root))
+            ImGui::TextWrapped("The game's code is converted and compiled on this computer from your disc; nothing of the "
+                               "game comes with this download. The compiler and tools it needs come with it (deps/toolchain). "
+                               "It takes from about 15 minutes to an hour.");
+        else
+            ImGui::TextWrapped("The game's code is converted and compiled on this computer from your disc; nothing of the "
+                               "game comes with this download. It needs Python 3, CMake and a C++ compiler, and takes from "
+                               "about 15 minutes to an hour.");
         if (programBuilt())
         {
             ImGui::PushStyleColor(ImGuiCol_Text, colors[2]);

@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """Build the small LGPL FFmpeg the game's movies need, and install it to deps/ffmpeg.
 
-Usage: build_ffmpeg.py [--out DIR] [--tarball FILE] [--work DIR] [--jobs N]
+Usage: build_ffmpeg.py [--out DIR] [--tarball FILE] [--work DIR] [--jobs N] [--windows]
 
 The movies are MPEG-2 video in MPEG program streams, so only the MPEG-1/2 video decoder, its parser, the PS demuxer,
 the file protocol, libswscale and libswresample are built. Nothing GPL or non-free is enabled (configure's default is
 LGPL 2.1 or later) and no outside library is linked (--disable-autodetect).
 
-  DIR/include, DIR/lib (Linux: lib*.so*; Windows: *.lib), DIR/bin (Windows: *.dll)
+  DIR/include, DIR/lib (Linux: lib*.so*; Windows: lib*.dll.a), DIR/bin (Windows: *.dll)
   DIR/lib/pkgconfig/*.pc       prefix=${pcfiledir}/../.. so the folder can be moved
   DIR/LICENSE.md, COPYING.LGPLv2.1, BUILD.txt   FFmpeg's license, and how this copy was built
   DIR/src/ffmpeg-<ver>.tar.xz  the exact source it was built from (the LGPL asks for it to go with the libraries)
 
-On Linux it needs a C compiler and make. On Windows it builds with MSVC: run it from a shell with the Visual Studio
-environment (vcvars64 / "x64 Native Tools") and MSYS2's bash and make on the PATH, with MSYS2's link.exe out of the way
-so MSVC's is found. SFC_BASH names MSYS2's bash.exe when the first one on PATH is not it.
+On Linux it needs a C compiler and make. On Windows it builds with llvm-mingw, the compiler the release carries
+(deps/toolchain, from tools/release/fetch_toolchain.py; otherwise llvm-mingw's bin folder must be on PATH), under
+MSYS2's bash and make. SFC_BASH names MSYS2's bash.exe when the first one on PATH is not it. --windows cross-builds the
+Windows libraries on Linux, with llvm-mingw's bin folder on PATH.
 """
 import argparse
 import hashlib
@@ -32,6 +33,11 @@ TARBALL = f"ffmpeg-{VERSION}.tar.xz"
 URL = f"https://ffmpeg.org/releases/{TARBALL}"
 SHA256 = "40973d44970dbc83ef302b0609f2e74982be2d85916dd2ee7472d30678a7abe6"
 WINDOWS = platform.system() == "Windows"
+TOOLCHAIN_BIN = os.path.join(ROOT, "deps", "toolchain", "llvm-mingw", "bin")
+# Clang for MinGW-w64: DLLs in bin/, import libraries (lib*.dll.a) in lib/. -static links compiler-rt and winpthreads
+# into the DLLs, so they need nothing but Windows itself.
+MINGW_FLAGS = ["--target-os=mingw32", "--arch=x86_64", "--ar=llvm-ar", "--nm=llvm-nm", "--ranlib=llvm-ranlib",
+               "--strip=llvm-strip", "--extra-ldflags=-static"]
 
 FLAGS = [
     "--enable-shared", "--disable-static",
@@ -82,9 +88,9 @@ def find_bash():
     sys.exit("MSYS2's bash.exe was not found (set SFC_BASH to its path)")
 
 
-def run(cmd, cwd):
+def run(cmd, cwd, env=None):
     print("+ " + " ".join(cmd), flush=True)
-    if subprocess.run(cmd, cwd=cwd).returncode != 0:
+    if subprocess.run(cmd, cwd=cwd, env=env).returncode != 0:
         sys.exit(f"failed: {' '.join(cmd)}")
 
 
@@ -94,6 +100,7 @@ def main():
     ap.add_argument("--tarball", help=f"a downloaded {TARBALL} (checked against its SHA-256)")
     ap.add_argument("--work", default=os.path.join(ROOT, "build", "ffmpeg"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--windows", action="store_true", help="cross-build for Windows (on Linux, llvm-mingw on PATH)")
     a = ap.parse_args()
     out, work = os.path.abspath(a.out), os.path.abspath(a.work)
     os.makedirs(work, exist_ok=True)
@@ -115,12 +122,20 @@ def main():
 
     flags = [f"--prefix={posix(out)}"] + FLAGS
     if WINDOWS:
-        # MSVC: import libraries go to lib/, DLLs to bin/.
-        flags += ["--toolchain=msvc", "--target-os=win64", "--arch=x86_64"]
+        flags += MINGW_FLAGS + ["--cc=clang", "--cxx=clang++"]
+        env = dict(os.environ)
+        if os.path.isdir(TOOLCHAIN_BIN):
+            env["PATH"] = TOOLCHAIN_BIN + os.pathsep + env.get("PATH", "")
         bash = find_bash()
-        run([bash, "./configure"] + flags, src)
-        run([bash, "-c", f"make -j{a.jobs}"], src)
-        run([bash, "-c", "make install"], src)
+        run([bash, "./configure"] + flags, src, env)
+        run([bash, "-c", f"make -j{a.jobs}"], src, env)
+        run([bash, "-c", "make install"], src, env)
+    elif a.windows:
+        flags += MINGW_FLAGS + ["--enable-cross-compile", "--cross-prefix=x86_64-w64-mingw32-",
+                                "--cc=x86_64-w64-mingw32-clang", "--cxx=x86_64-w64-mingw32-clang++"]
+        run(["./configure"] + flags, src)
+        run(["make", f"-j{a.jobs}"], src)
+        run(["make", "install"], src)
     else:
         run(["./configure"] + flags, src)
         run(["make", f"-j{a.jobs}"], src)

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Assemble a release bundle: the launcher, the recompiler, and the sources the player's machine builds the game from.
 
-Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmpeg DIR] [--archive NAME]
+Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmpeg DIR] [--toolchain DIR]
+                      [--archive NAME]
 
   DIR/sfc-launcher[.exe], DIR/data/slpm_65967.sha1   the start-up screen and the disc's known hashes
   DIR/data/icon.bmp                                 its window icon
@@ -13,6 +14,8 @@ Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmp
                                                     folder of *-src directories, e.g. a build's _deps)
   DIR/deps/ffmpeg/                                  the LGPL FFmpeg for the movies, with its license and source
                                                     (--ffmpeg: what tools/release/build_ffmpeg.py installed)
+  DIR/deps/toolchain/                               Windows: the compiler, CMake, Ninja and Python the launcher builds
+                                                    with (--toolchain: what tools/release/fetch_toolchain.py made)
 
 Nothing of the game is copied: files made from it are left out by name, and tools/release/check_no_game_data.py checks
 the result (this script runs it and fails when it finds anything). --archive also writes NAME.zip (Windows) or
@@ -67,6 +70,7 @@ def main():
     ap.add_argument("--deps-names", default="sdl3,stb,imgui",
                     help="which of them the game build uses (comma-separated; with a prebuilt ps2_recomp only the runtime's)")
     ap.add_argument("--ffmpeg", help="an FFmpeg install made by build_ffmpeg.py")
+    ap.add_argument("--toolchain", help="a toolchain made by fetch_toolchain.py (Windows)")
     ap.add_argument("--archive")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
@@ -103,8 +107,12 @@ def main():
         if not os.path.isfile(os.path.join(a.ffmpeg, "BUILD.txt")):
             sys.exit(f"{a.ffmpeg}: not made by tools/release/build_ffmpeg.py (no BUILD.txt)")
         shutil.copytree(a.ffmpeg, os.path.join(out, "deps", "ffmpeg"), symlinks=True)
+    if a.toolchain:
+        if not os.path.isfile(os.path.join(a.toolchain, "README.txt")):
+            sys.exit(f"{a.toolchain}: not made by tools/release/fetch_toolchain.py (no README.txt)")
+        shutil.copytree(a.toolchain, os.path.join(out, "deps", "toolchain"), symlinks=True)
     print(f"bundle {out}: {n_own} own files, {n_fork} runtime files, {n_deps} third-party sources"
-          + (", FFmpeg" if a.ffmpeg else ""))
+          + (", FFmpeg" if a.ffmpeg else "") + (", toolchain" if a.toolchain else ""))
 
     if check.main([out]) != 0:
         sys.exit("the bundle holds game data: not publishing it")
