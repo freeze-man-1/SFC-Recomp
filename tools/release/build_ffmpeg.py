@@ -14,7 +14,7 @@ LGPL 2.1 or later) and no outside library is linked (--disable-autodetect).
 
 On Linux it needs a C compiler and make. On Windows it builds with MSVC: run it from a shell with the Visual Studio
 environment (vcvars64 / "x64 Native Tools") and MSYS2's bash and make on the PATH, with MSYS2's link.exe out of the way
-so MSVC's is found.
+so MSVC's is found. SFC_BASH names MSYS2's bash.exe when the first one on PATH is not it.
 """
 import argparse
 import hashlib
@@ -70,6 +70,18 @@ def posix(path):
     return path.replace("\\", "/")
 
 
+def find_bash():
+    """MSYS2's bash. Windows looks in System32 before PATH, where bash.exe is WSL's launcher."""
+    if os.environ.get('SFC_BASH'):
+        return os.environ['SFC_BASH']
+    system32 = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'System32').lower()
+    for d in os.environ.get('PATH', '').split(os.pathsep):
+        p = os.path.join(d, 'bash.exe')
+        if os.path.isfile(p) and not os.path.abspath(p).lower().startswith(system32):
+            return p
+    sys.exit("MSYS2's bash.exe was not found (set SFC_BASH to its path)")
+
+
 def run(cmd, cwd):
     print("+ " + " ".join(cmd), flush=True)
     if subprocess.run(cmd, cwd=cwd).returncode != 0:
@@ -105,9 +117,10 @@ def main():
     if WINDOWS:
         # MSVC: import libraries go to lib/, DLLs to bin/.
         flags += ["--toolchain=msvc", "--target-os=win64", "--arch=x86_64"]
-        run(["bash", "./configure"] + flags, src)
-        run(["make", f"-j{a.jobs}"], src)
-        run(["make", "install"], src)
+        bash = find_bash()
+        run([bash, "./configure"] + flags, src)
+        run([bash, "-c", f"make -j{a.jobs}"], src)
+        run([bash, "-c", "make install"], src)
     else:
         run(["./configure"] + flags, src)
         run(["make", f"-j{a.jobs}"], src)
