@@ -14,10 +14,11 @@ You need:
 - Tools to build the game:
   - **Linux:** Python 3.9+, CMake 3.21+ and GCC 13+ or Clang 17+. Ubuntu 24.04, for example:
     `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev`.
-    For the movies, also install `libavcodec-dev libavformat-dev libswscale-dev libswresample-dev`.
   - **Windows:** Python 3.9+ (python.org), CMake 3.21+, and Visual Studio 2022 or its Build Tools with
     "Desktop development with C++". Start the launcher from a "x64 Native Tools Command Prompt" so the compiler is
-    found. CMake downloads FFmpeg for the movies.
+    found.
+
+  The movies are decoded by FFmpeg, which comes with the release (`deps/ffmpeg`, see below).
 
 Steps:
 
@@ -67,7 +68,7 @@ Pushes and pull requests build the bundles in GitHub Actions (`.github/workflows
 Windows x64. A `v*` tag publishes them as a GitHub release. Locally:
 
 ```bash
-python3 tools/release/make_bundle.py --out dist/sfc-recomp-linux-x64 --launcher build/launcher/sfc-launcher --recomp PS2Recomp/out/dev-sdl3/ps2xRecomp/ps2_recomp --deps deps/fetchcontent
+python3 tools/release/make_bundle.py --out dist/sfc-recomp-linux-x64 --launcher build/launcher/sfc-launcher --recomp PS2Recomp/out/dev-sdl3/ps2xRecomp/ps2_recomp --deps deps/fetchcontent --ffmpeg deps/ffmpeg
 ```
 
 Before the first public push:
@@ -94,6 +95,24 @@ The hand-written overrides (`overrides/*.cpp`, `overrides/clean/hand.h`) are new
 and its libraries do, in the way an emulator's high-level emulation does. They contain no code or data taken from the
 game. Keep them that way.
 
+### FFmpeg
+
+The bundle's `deps/ffmpeg` is FFmpeg 7.1 under the LGPL 2.1 or later, built by `tools/release/build_ffmpeg.py` with
+only what the movies use: the MPEG-1/2 video decoder and parser, the MPEG-PS demuxer, the file protocol, libswscale and
+libswresample. It links no other library and enables nothing GPL or non-free. Its license, the exact configure line
+(`BUILD.txt`) and the unchanged source tarball (`src/`) are in that folder. The game links it as shared libraries
+(`.so` / `.dll` next to `sfc-game`), so a player can swap in their own build of the same version.
+
+CI builds it on each platform and caches it. Locally:
+
+```bash
+python3 tools/release/build_ffmpeg.py
+```
+
+On Windows, run it from a shell that has both the Visual Studio environment and MSYS2's `bash` and `make`, with
+MSYS2's `link.exe` removed or renamed. Without `deps/ffmpeg`, `build_game.py` falls back to the system's FFmpeg
+development files on Linux and to a prebuilt download on Windows.
+
 ### What the player's build does
 
 `tools/setup/build_game.py` runs the same steps as `tools/regen.sh` from the committed config, then compiles:
@@ -101,6 +120,7 @@ game. Keep them that way.
 1. `ps2_recomp` with `config/SLPM_659.67.final.toml` produces `recomp/output/`, then `tools/patch_idle_loops.py`.
 2. `tools/native/leaves.py` and `lift.py` produce `overrides/clean/` and `overrides/native_auto/`.
 3. `tools/vu1/lift_all.py` produces the VU1 programs.
-4. CMake builds `ps2EntryRunner` as RelWithDebInfo `-O2`, without LTO, into `game/sfc-game`.
+4. CMake builds `ps2EntryRunner` as RelWithDebInfo `-O2`, without LTO, into `game/sfc-game`, with the FFmpeg
+   libraries copied next to it.
 
 It refuses an ELF whose SHA-1 is not the one the config was made for.

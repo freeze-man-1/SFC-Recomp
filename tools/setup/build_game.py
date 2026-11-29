@@ -30,6 +30,7 @@ import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PS2RECOMP = os.path.join(ROOT, "PS2Recomp")
+FFMPEG_DIR = os.path.join(ROOT, "deps", "ffmpeg")
 RUNTIME = os.path.join(PS2RECOMP, "ps2xRuntime")
 RUNNER = os.path.join(RUNTIME, "src", "runner")
 RECOMP_OUT = os.path.join(ROOT, "recomp", "output")
@@ -112,6 +113,8 @@ def configure(build_dir, env, ffmpeg, build_recomp):
     cmd = ["cmake", "-S", PS2RECOMP, "-B", build_dir, f"-DPS2X_BUILD_RECOMP={'ON' if build_recomp else 'OFF'}",
            "-DPS2X_BUILD_ANALYZER=OFF", "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF",
            "-DPS2X_HOST_BACKEND=sdl3", f"-DPS2X_ENABLE_FFMPEG={'ON' if ffmpeg else 'OFF'}"]
+    if ffmpeg and WINDOWS and os.path.isdir(os.path.join(FFMPEG_DIR, "include")):
+        cmd.append("-DPS2X_FFMPEG_DIR=" + FFMPEG_DIR.replace("\\", "/"))
     if not os.path.exists(os.path.join(build_dir, "CMakeCache.txt")) and shutil.which("ninja"):
         cmd += ["-G", "Ninja"]
     if WINDOWS:
@@ -169,9 +172,10 @@ def main():
         shutil.copy2(elf, local_elf)
 
     env = dict(os.environ)
-    # Movies need FFmpeg: on Windows CMake downloads a build; elsewhere deps/ffmpeg (a local build) or the system's
-    # development packages (libavcodec-dev libavformat-dev libswscale-dev or the like). Without it movies are skipped.
-    ffmpeg_pc = os.path.join(ROOT, "deps", "ffmpeg", "lib", "pkgconfig")
+    # Movies need FFmpeg: deps/ffmpeg, the release's own LGPL build (tools/release/build_ffmpeg.py). Without it, on
+    # Windows CMake downloads a prebuilt one and elsewhere the system's development packages are used (libavcodec-dev
+    # libavformat-dev libswscale-dev libswresample-dev or the like). With neither, the movies are skipped.
+    ffmpeg_pc = os.path.join(FFMPEG_DIR, "lib", "pkgconfig")
     if os.path.isdir(ffmpeg_pc):
         env["PKG_CONFIG_PATH"] = ffmpeg_pc + (os.pathsep + env["PKG_CONFIG_PATH"] if env.get("PKG_CONFIG_PATH") else "")
     ffmpeg = WINDOWS or (shutil.which("pkg-config") is not None and subprocess.run(
@@ -254,7 +258,7 @@ def main():
     for lib in glob.glob(os.path.join(os.path.dirname(program), "*.dll")):
         shutil.copy2(lib, out)
     if ffmpeg and not WINDOWS and os.path.isdir(ffmpeg_pc):
-        libdir = os.path.join(ROOT, "deps", "ffmpeg", "lib")
+        libdir = os.path.join(FFMPEG_DIR, "lib")
         for lib in glob.glob(os.path.join(libdir, "lib*.so*")) + glob.glob(os.path.join(libdir, "lib*.dylib")):
             shutil.copy2(lib, out, follow_symlinks=False)
     print(f"built in {int(time.time() - t0) // 60} min", flush=True)

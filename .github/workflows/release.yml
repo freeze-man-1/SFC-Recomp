@@ -77,14 +77,48 @@ jobs:
         if: runner.os == 'Windows'
         run: choco install ninja -y --no-progress
 
+      # The movies' decoder: a small LGPL FFmpeg built from its release tarball, shipped in the bundle with its
+      # license and source (deps/ffmpeg). Windows builds it with MSVC under MSYS2's bash and make.
+      - name: Cache FFmpeg
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: deps/ffmpeg
+          key: ffmpeg-${{ matrix.platform }}-${{ hashFiles('tools/release/build_ffmpeg.py') }}
+
+      - name: MSYS2 for the FFmpeg build
+        if: runner.os == 'Windows' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          path-type: inherit
+          update: false
+          install: make diffutils
+
+      - name: Build FFmpeg (Linux)
+        if: runner.os == 'Linux' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: python tools/release/build_ffmpeg.py
+
+      - name: Build FFmpeg (Windows)
+        if: runner.os == 'Windows' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: |
+          rm -f /usr/bin/link.exe   # so MSVC's link.exe is found, not coreutils' link
+          python tools/release/build_ffmpeg.py
+
       - name: Configure PS2Recomp (recompiler and runtime, no game)
         shell: bash
         run: |
-          flags=""
-          if [ "$RUNNER_OS" = "Linux" ]; then flags="-DCMAKE_C_FLAGS=-march=x86-64-v3 -DCMAKE_CXX_FLAGS=-march=x86-64-v3"; fi
+          ws=$(cygpath -m "$PWD" 2>/dev/null || pwd)
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            flags="-DCMAKE_C_FLAGS=-march=x86-64-v3 -DCMAKE_CXX_FLAGS=-march=x86-64-v3"
+            export PKG_CONFIG_PATH="$ws/deps/ffmpeg/lib/pkgconfig"
+          else
+            flags="-DPS2X_FFMPEG_DIR=$ws/deps/ffmpeg"
+          fi
           cmake -S PS2Recomp -B build/ps2recomp -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DPS2X_BUILD_ANALYZER=OFF -DPS2X_BUILD_TEST=OFF -DPS2X_BUILD_STUDIO=OFF \
-            -DPS2X_HOST_BACKEND=sdl3 -DPS2X_ENABLE_FFMPEG=OFF $flags
+            -DPS2X_HOST_BACKEND=sdl3 -DPS2X_ENABLE_FFMPEG=ON $flags
 
       # ps2_runtime is everything of the game program except the code made from the game: building it here shows
       # the player's build will compile.
@@ -109,7 +143,7 @@ jobs:
           python tools/release/make_bundle.py --out "dist/$name" \
             --launcher "build/launcher/sfc-launcher${{ matrix.exe }}" \
             --recomp "build/ps2recomp/ps2xRecomp/ps2_recomp${{ matrix.exe }}" \
-            --deps build/ps2recomp/_deps --archive "$name"
+            --deps build/ps2recomp/_deps --ffmpeg deps/ffmpeg --archive "$name"
 
       - uses: actions/upload-artifact@v4
         with:

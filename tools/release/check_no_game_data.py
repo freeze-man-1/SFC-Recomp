@@ -63,7 +63,7 @@ def sha1(path):
     return h.hexdigest()
 
 
-THIRD_PARTY = re.compile(r"(^|/)deps/fetchcontent/")
+THIRD_PARTY = re.compile(r"(^|/)deps/(fetchcontent|ffmpeg)/")
 GAME_SPECIFIC = {"the game program", "recompiled game function", "recompiled function table", "lifted game function",
                  "lifted game function list", "translated VU1 program", "translated VU1 program list"}
 
