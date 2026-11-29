@@ -30,6 +30,14 @@
 #include <thread>
 #include <vector>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <signal.h>
+#endif
+
 namespace fs = std::filesystem;
 using ps2x::settings::pathFromUtf8;
 using ps2x::settings::pathToUtf8;
@@ -136,6 +144,27 @@ namespace
         std::vector<std::string> log;
         std::string step; // "@@step" text of the build
         SDL_Process *process = nullptr;
+        void *tree = nullptr; // Windows: the job object holding the script and everything it starts
+
+        // Stops the script and what it started (CMake, Ninja, the compilers), not only the script: those would go on
+        // building, and a new build in the same folder would fight them.
+        void killTree()
+        {
+            SDL_Process *p = process;
+            if (!p)
+                return;
+#if defined(_WIN32)
+            if (tree)
+                TerminateJobObject(static_cast<HANDLE>(tree), 1);
+#else
+            // build_game.py makes itself a process-group leader (SFC_LAUNCHER), so its group is the whole build.
+            const auto pid = static_cast<pid_t>(
+                SDL_GetNumberProperty(SDL_GetProcessProperties(p), SDL_PROP_PROCESS_PID_NUMBER, 0));
+            if (pid > 0)
+                kill(-pid, SIGKILL);
+#endif
+            SDL_KillProcess(p, true);
+        }
 
         void start(std::string what, std::function<void(Job &)> work)
         {
@@ -174,8 +203,7 @@ namespace
         ~Job()
         {
             progress.cancel = true;
-            if (process)
-                SDL_KillProcess(process, true);
+            killTree();
             if (thread.joinable())
                 thread.join();
         }
@@ -339,6 +367,7 @@ namespace
         SDL_Environment *env = SDL_CreateEnvironment(true);
         SDL_SetEnvironmentVariable(env, "PYTHONUNBUFFERED", "1", true);
         SDL_SetEnvironmentVariable(env, "PYTHONIOENCODING", "utf-8", true);
+        SDL_SetEnvironmentVariable(env, "SFC_LAUNCHER", "1", true);
         SDL_PropertiesID props = SDL_CreateProperties();
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv.data());
         SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env);
@@ -353,6 +382,25 @@ namespace
             error = std::string("Could not start Python: ") + SDL_GetError();
             return -1;
         }
+#if defined(_WIN32)
+        // One job object for the script and everything it starts: Cancel ends them all, and so does closing the
+        // launcher (the job is killed when its last handle closes).
+        if (HANDLE jobObject = CreateJobObjectW(nullptr, nullptr))
+        {
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(jobObject, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+            const auto pid = static_cast<DWORD>(
+                SDL_GetNumberProperty(SDL_GetProcessProperties(proc), SDL_PROP_PROCESS_PID_NUMBER, 0));
+            HANDLE handle = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, pid);
+            if (handle && AssignProcessToJobObject(jobObject, handle))
+                job.tree = jobObject;
+            else
+                CloseHandle(jobObject);
+            if (handle)
+                CloseHandle(handle);
+        }
+#endif
         job.process = proc;
         SDL_IOStream *out_stream = SDL_GetProcessOutput(proc);
         std::string pending;
@@ -399,6 +447,11 @@ namespace
         int code = -1;
         SDL_WaitProcess(proc, true, &code);
         job.process = nullptr;
+#if defined(_WIN32)
+        if (job.tree)
+            CloseHandle(static_cast<HANDLE>(job.tree)); // also ends anything the script left running
+        job.tree = nullptr;
+#endif
         SDL_DestroyProcess(proc);
         return code;
     }
@@ -650,8 +703,7 @@ namespace
             if (ImGui::Button("Cancel##build"))
             {
                 app.buildJob.progress.cancel = true;
-                if (app.buildJob.process)
-                    SDL_KillProcess(app.buildJob.process, true);
+                app.buildJob.killTree();
             }
             std::lock_guard lock(app.buildJob.mutex);
             ImGui::TextUnformatted(app.buildJob.step.c_str());

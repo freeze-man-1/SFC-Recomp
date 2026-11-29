@@ -411,6 +411,9 @@ bool sfcNotBack(PS2Runtime *runtime, uint32_t &pc, uint32_t entry, uint32_t ret)
 }
 ''')
     register(done, write)
-    for p in set(glob.glob(OUT + '/*')) - wrote: os.remove(p)
+    # Compare normalized paths: on Windows glob joins with a backslash, while the written paths use '/'.
+    keep = {os.path.normcase(os.path.normpath(p)) for p in wrote}
+    for p in glob.glob(OUT + '/*'):
+        if os.path.normcase(os.path.normpath(p)) not in keep: os.remove(p)
     print(len(done), 'lifted into', len(parts), 'files,', len(small), 'with a direct version (' + str(len(again)), 'files to resume them);', dict(why))
 if __name__ == '__main__': main()

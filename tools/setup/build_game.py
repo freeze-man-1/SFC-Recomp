@@ -11,7 +11,11 @@ disc), the way tools/regen.sh does for development, then compiles the runtime wi
   5. place all of it in the runtime's source tree and build ps2EntryRunner
   6. copy the program (and the FFmpeg libraries, when used) to <out>
 
-Usage: build_game.py --elf <disc folder>/SLPM_659.67 [--out DIR] [--build-dir DIR] [--recomp PATH] [--jobs N]
+Usage: build_game.py --elf <disc folder>/SLPM_659.67 [--out DIR] [--build-dir DIR] [--recomp PATH] [--jobs N] [--clean]
+
+A build picks up where the last one stopped: steps 2-4 are skipped when they finished before from the same game
+program, tools, config and recompiler (<build dir>/sources.stamp), and the compiler only builds what is missing or
+changed. --clean starts over.
 
 Progress lines start with "@@" (the launcher shows them): "@@step <n>/<total> <text>", "@@done <program path>" and
 "@@error <text>". Everything else is tool output. Needs Python 3.9+, CMake 3.21+ and a C++20 compiler (GCC 13+, Clang
@@ -103,6 +107,57 @@ def remove_placed(directory, source_dirs):
             os.remove(p)
 
 
+def fix_future_times(dirs):
+    """Dates any file in dirs that is in the future to now.
+
+    A zip stores times without a time zone, so files of a bundle made where the clock reads later (CI runs on UTC)
+    unpack dated in the future west of it. CMake's outputs are then always older than its inputs, and Ninja re-runs
+    CMake for ever.
+    """
+    now = time.time()
+    fixed = 0
+    for d in dirs:
+        for dirpath, _, filenames in os.walk(d):
+            for name in filenames:
+                p = os.path.join(dirpath, name)
+                try:
+                    if os.lstat(p).st_mtime > now + 60:
+                        os.utime(p, (now, now))
+                        fixed += 1
+                except OSError:
+                    pass
+    if fixed:
+        print(f"{fixed} files were dated in the future (the archive's time zone); dated now", flush=True)
+
+
+def sources_key(elf_sha1, recomp):
+    """What steps 2-4 are made from: the game program, the tools and config, the hand-written overrides and the
+    recompiler. Their outputs (overrides/clean, overrides/native_auto, recomp/) are not part of it."""
+    h = hashlib.sha1()
+    h.update(elf_sha1.encode())
+    h.update(open(os.path.abspath(__file__), "rb").read())
+    st = os.stat(recomp)
+    h.update(f"{os.path.basename(recomp)} {st.st_size} {int(st.st_mtime)}".encode())
+    entries = []
+    for top in ("tools", "config"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, top)):
+            dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
+            entries += [os.path.join(dirpath, n) for n in filenames]
+    entries += [p for p in glob.glob(os.path.join(ROOT, "overrides", "*")) if os.path.isfile(p)]
+    entries.append(os.path.join(ROOT, "docs", "function-census.csv"))
+    for p in sorted(entries):
+        if os.path.isfile(p):
+            st = os.stat(p)
+            h.update(f"{os.path.relpath(p, ROOT)} {st.st_size} {int(st.st_mtime)}\n".encode())
+    return h.hexdigest()
+
+
+def sources_present():
+    return bool(glob.glob(os.path.join(RECOMP_OUT, "*.cpp")) and glob.glob(os.path.join(VU1_OUT, "vu1_*.cpp"))
+                and os.path.isdir(os.path.join(ROOT, "overrides", "native_auto"))
+                and os.path.exists(os.path.join(RUNTIME, "src", "clean")))
+
+
 def fetchcontent_args():
     args = []
     for src in sorted(glob.glob(os.path.join(ROOT, "deps", "fetchcontent", "*-src"))):
@@ -117,7 +172,8 @@ def fetchcontent_args():
 def configure(build_dir, env, ffmpeg, build_recomp):
     cmd = ["cmake", "-S", PS2RECOMP, "-B", build_dir, f"-DPS2X_BUILD_RECOMP={'ON' if build_recomp else 'OFF'}",
            "-DPS2X_BUILD_ANALYZER=OFF", "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF",
-           "-DPS2X_HOST_BACKEND=sdl3", f"-DPS2X_ENABLE_FFMPEG={'ON' if ffmpeg else 'OFF'}"]
+           "-DPS2X_HOST_BACKEND=sdl3", f"-DPS2X_ENABLE_FFMPEG={'ON' if ffmpeg else 'OFF'}",
+           "-DPS2X_GLOB_CONFIGURE_DEPENDS=OFF"]  # configure() runs again after the files are placed
     if ffmpeg and WINDOWS and os.path.isdir(os.path.join(FFMPEG_DIR, "include")):
         cmd.append("-DPS2X_FFMPEG_DIR=" + FFMPEG_DIR.replace("\\", "/"))
     fresh = not os.path.exists(os.path.join(build_dir, "CMakeCache.txt"))
@@ -158,64 +214,8 @@ def find_program(build_dir, name):
     return None
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--elf", required=True, help=f"the game's {ELF_NAME} (in the disc folder)")
-    ap.add_argument("--out", default=os.path.join(ROOT, "game"), help="where the finished program goes")
-    ap.add_argument("--build-dir", default=os.path.join(ROOT, "build", "game"))
-    ap.add_argument("--recomp", help="a prebuilt ps2_recomp (the release has one in bin/)")
-    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
-    ap.add_argument("--skip-elf-check", action="store_true", help="build from a different revision of the ELF")
-    a = ap.parse_args()
-    t0 = time.time()
-
-    elf = os.path.abspath(a.elf)
-    if not os.path.isfile(elf):
-        fail(f"{elf} not found")
-    if not a.skip_elf_check and sha1(elf) != ELF_SHA1:
-        fail(f"{elf} is not the SLPM-65967 game program this build expects (SHA-1 {ELF_SHA1})")
-    env = dict(os.environ)
-    if BUNDLED:
-        tools = [os.path.join(TOOLCHAIN, "llvm-mingw", "bin"), os.path.join(TOOLCHAIN, "cmake", "bin"),
-                 os.path.join(TOOLCHAIN, "ninja")]
-        env["PATH"] = os.pathsep.join(tools + [env.get("PATH", "")])
-        env.pop("CC", None)
-        env.pop("CXX", None)
-        print(f"using the bundled toolchain in {TOOLCHAIN}", flush=True)
-    global CMAKE
-    CMAKE = shutil.which("cmake", path=env.get("PATH"))  # by full path: Windows looks up programs in our own PATH
-    if not CMAKE:
-        fail("cmake is not installed (see the README's build requirements)")
-    if platform.machine().lower() not in ("x86_64", "amd64"):
-        fail("the runtime needs an x86-64 processor with AVX2")
-
-    # The scripts read the ELF from iso/ (tools/native/leaf.py, tools/fill_gaps.py).
-    os.makedirs(os.path.join(ROOT, "iso"), exist_ok=True)
-    local_elf = os.path.join(ROOT, "iso", ELF_NAME)
-    if not os.path.exists(local_elf) or sha1(local_elf) != sha1(elf):
-        shutil.copy2(elf, local_elf)
-
-    # Movies need FFmpeg: deps/ffmpeg, the release's own LGPL build (tools/release/build_ffmpeg.py). Without it, on
-    # Windows CMake downloads a prebuilt one and elsewhere the system's development packages are used (libavcodec-dev
-    # libavformat-dev libswscale-dev libswresample-dev or the like). With neither, the movies are skipped.
-    ffmpeg_pc = os.path.join(FFMPEG_DIR, "lib", "pkgconfig")
-    if os.path.isdir(ffmpeg_pc):
-        env["PKG_CONFIG_PATH"] = ffmpeg_pc + (os.pathsep + env["PKG_CONFIG_PATH"] if env.get("PKG_CONFIG_PATH") else "")
-    ffmpeg = WINDOWS or (shutil.which("pkg-config") is not None and subprocess.run(
-        ["pkg-config", "--exists", "libavcodec", "libavformat", "libavutil", "libswscale", "libswresample"], env=env).returncode == 0)
-    if not ffmpeg:
-        print("FFmpeg development files not found: the game's movies will be skipped", flush=True)
-    build_dir = os.path.abspath(a.build_dir)
-
-    step(1, "Configuring the build")
-    recomp = a.recomp or (os.path.join(ROOT, "bin", "ps2_recomp" + EXE) if os.path.isfile(os.path.join(ROOT, "bin", "ps2_recomp" + EXE)) else None)
-    configure(build_dir, env, ffmpeg, build_recomp=not recomp)
-    if not recomp:
-        build(build_dir, "ps2_recomp", a.jobs, env)
-        recomp = find_program(build_dir, "ps2_recomp")
-        if not recomp:
-            fail("ps2_recomp was not built")
-
+def make_sources(local_elf, recomp):
+    """Steps 2-4: the C++ made from the game, placed in the runtime's source tree."""
     step(2, "Recompiling the game's code to C++")
     toml_in = os.path.join(ROOT, "config", "SLPM_659.67.final.toml")
     toml_out = os.path.join(ROOT, "recomp", "SLPM_659.67.build.toml")
@@ -265,6 +265,84 @@ def main():
 
     step(4, "Translating the game's VU1 microcode")
     py("vu1/lift_all.py", local_elf, VU1_OUT)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--elf", required=True, help=f"the game's {ELF_NAME} (in the disc folder)")
+    ap.add_argument("--out", default=os.path.join(ROOT, "game"), help="where the finished program goes")
+    ap.add_argument("--build-dir", default=os.path.join(ROOT, "build", "game"))
+    ap.add_argument("--recomp", help="a prebuilt ps2_recomp (the release has one in bin/)")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--skip-elf-check", action="store_true", help="build from a different revision of the ELF")
+    ap.add_argument("--clean", action="store_true", help="redo every step instead of continuing the last build")
+    a = ap.parse_args()
+    t0 = time.time()
+    if os.environ.get("SFC_LAUNCHER") and hasattr(os, "setpgrp"):
+        os.setpgrp()  # the launcher's Cancel kills this process group: CMake, Ninja and the compilers with it
+
+    elf = os.path.abspath(a.elf)
+    if not os.path.isfile(elf):
+        fail(f"{elf} not found")
+    elf_sha1 = sha1(elf)
+    if not a.skip_elf_check and elf_sha1 != ELF_SHA1:
+        fail(f"{elf} is not the SLPM-65967 game program this build expects (SHA-1 {ELF_SHA1})")
+    env = dict(os.environ)
+    if BUNDLED:
+        tools = [os.path.join(TOOLCHAIN, "llvm-mingw", "bin"), os.path.join(TOOLCHAIN, "cmake", "bin"),
+                 os.path.join(TOOLCHAIN, "ninja")]
+        env["PATH"] = os.pathsep.join(tools + [env.get("PATH", "")])
+        env.pop("CC", None)
+        env.pop("CXX", None)
+        print(f"using the bundled toolchain in {TOOLCHAIN}", flush=True)
+    global CMAKE
+    CMAKE = shutil.which("cmake", path=env.get("PATH"))  # by full path: Windows looks up programs in our own PATH
+    if not CMAKE:
+        fail("cmake is not installed (see the README's build requirements)")
+    if platform.machine().lower() not in ("x86_64", "amd64"):
+        fail("the runtime needs an x86-64 processor with AVX2")
+
+    # The scripts read the ELF from iso/ (tools/native/leaf.py, tools/fill_gaps.py).
+    os.makedirs(os.path.join(ROOT, "iso"), exist_ok=True)
+    local_elf = os.path.join(ROOT, "iso", ELF_NAME)
+    if not os.path.exists(local_elf) or sha1(local_elf) != sha1(elf):
+        shutil.copy2(elf, local_elf)
+
+    # Movies need FFmpeg: deps/ffmpeg, the release's own LGPL build (tools/release/build_ffmpeg.py). Without it, on
+    # Windows CMake downloads a prebuilt one and elsewhere the system's development packages are used (libavcodec-dev
+    # libavformat-dev libswscale-dev libswresample-dev or the like). With neither, the movies are skipped.
+    ffmpeg_pc = os.path.join(FFMPEG_DIR, "lib", "pkgconfig")
+    if os.path.isdir(ffmpeg_pc):
+        env["PKG_CONFIG_PATH"] = ffmpeg_pc + (os.pathsep + env["PKG_CONFIG_PATH"] if env.get("PKG_CONFIG_PATH") else "")
+    ffmpeg = WINDOWS or (shutil.which("pkg-config") is not None and subprocess.run(
+        ["pkg-config", "--exists", "libavcodec", "libavformat", "libavutil", "libswscale", "libswresample"], env=env).returncode == 0)
+    if not ffmpeg:
+        print("FFmpeg development files not found: the game's movies will be skipped", flush=True)
+    build_dir = os.path.abspath(a.build_dir)
+    fix_future_times([os.path.join(ROOT, d) for d in ("PS2Recomp", "deps", "tools", "config", "overrides", "docs")])
+    stamp = os.path.join(build_dir, "sources.stamp")
+    if a.clean:
+        shutil.rmtree(build_dir, ignore_errors=True)
+
+    step(1, "Configuring the build")
+    recomp = a.recomp or (os.path.join(ROOT, "bin", "ps2_recomp" + EXE) if os.path.isfile(os.path.join(ROOT, "bin", "ps2_recomp" + EXE)) else None)
+    configure(build_dir, env, ffmpeg, build_recomp=not recomp)
+    if not recomp:
+        build(build_dir, "ps2_recomp", a.jobs, env)
+        recomp = find_program(build_dir, "ps2_recomp")
+        if not recomp:
+            fail("ps2_recomp was not built")
+
+    key = sources_key(elf_sha1, recomp)
+    if os.path.exists(stamp) and open(stamp, encoding="utf-8").read().strip() == key and sources_present():
+        print("steps 2-4 were done before from the same files: continuing with the compile", flush=True)
+    else:
+        if os.path.exists(stamp):
+            os.remove(stamp)
+        make_sources(local_elf, recomp)
+        os.makedirs(build_dir, exist_ok=True)
+        with open(stamp, "w", encoding="utf-8") as f:
+            f.write(key + "\n")
 
     step(5, "Compiling (this takes a while)")
     configure(build_dir, env, ffmpeg, build_recomp=not a.recomp and not os.path.isfile(os.path.join(ROOT, "bin", "ps2_recomp" + EXE)))  # again: the lifted files are listed while configuring

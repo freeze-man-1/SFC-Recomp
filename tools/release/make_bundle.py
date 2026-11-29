@@ -27,6 +27,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
+import zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -59,6 +61,31 @@ def copy_tree_files(src_root, rels, dst_root, hashes):
         shutil.copy2(src, dst)
         copied += 1
     return copied
+
+
+def write_zip(path, folder):
+    """A zip of folder (under its own name), every entry dated a day ago.
+
+    Zip times have no time zone: an entry written at the build machine's clock (UTC on CI) unpacks as that local time,
+    hours in the future for a player west of UTC. CMake's outputs are then always older than its inputs and Ninja
+    re-runs CMake for ever. A day in the past is in the past everywhere.
+    """
+    stamp = time.gmtime(time.time() - 86400)[:6]
+    parent = os.path.dirname(folder)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for dirpath, dirnames, filenames in os.walk(folder):
+            dirnames.sort()
+            rel_dir = os.path.relpath(dirpath, parent).replace(os.sep, "/")
+            info = zipfile.ZipInfo(rel_dir + "/", stamp)
+            info.external_attr = (0o40755 << 16) | 0x10
+            z.writestr(info, b"")
+            for name in sorted(filenames):
+                full = os.path.join(dirpath, name)
+                info = zipfile.ZipInfo(f"{rel_dir}/{name}", stamp)
+                info.external_attr = (0o100755 if os.access(full, os.X_OK) else 0o100644) << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with open(full, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
 
 
 def main():
@@ -120,7 +147,7 @@ def main():
     if a.archive:
         base = os.path.join(os.path.dirname(out), a.archive)
         if exe:
-            shutil.make_archive(base, "zip", os.path.dirname(out), os.path.basename(out))
+            write_zip(base + ".zip", out)
             print(f"wrote {base}.zip")
         else:
             with tarfile.open(base + ".tar.gz", "w:gz") as tar:

@@ -206,7 +206,13 @@ namespace
         std::error_code ec;
         const std::filesystem::path file = pack / "HDFONT.BIN";
         if (std::filesystem::is_regular_file(file, ec))
+        {
+#if defined(_WIN32)
+            _putenv_s("PS2X_GS_GLYPHS", file.string().c_str()); // unset: checked above
+#else
             setenv("PS2X_GS_GLYPHS", file.string().c_str(), 0);
+#endif
+        }
     }
 }
 
