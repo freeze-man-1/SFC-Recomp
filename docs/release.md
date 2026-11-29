@@ -18,7 +18,10 @@ You need:
     `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev`.
   - **Windows:** Python 3.9+ (python.org), CMake 3.21+, and Visual Studio 2022 or its Build Tools with
     "Desktop development with C++". Start the launcher from a "x64 Native Tools Command Prompt" so the compiler is
-    found.
+    found. The game asks the graphics driver for an OpenGL ES 3 context; current NVIDIA, AMD and Intel drivers
+    give one. If yours does not, the game says which functions are missing: putting ANGLE's `libEGL.dll` and
+    `libGLESv2.dll` (from a Chrome or Edge install, for example) next to `sfc-game.exe` may help, though this is
+    untested.
 
   The movies are decoded by FFmpeg, which comes with the release (`deps/ffmpeg`, see below).
 

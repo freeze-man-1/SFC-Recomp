@@ -35,7 +35,7 @@ jobs:
     env:
       PS2RECOMP_REPOSITORY: ${{ vars.PS2RECOMP_REPOSITORY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Find the PS2Recomp revision
         id: fork
@@ -46,13 +46,13 @@ jobs:
           fi
           echo "ref=$(grep -v '^#' ps2recomp.ref | head -n1 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ${{ env.PS2RECOMP_REPOSITORY }}
           ref: ${{ steps.fork.outputs.ref }}
           path: PS2Recomp
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -67,11 +67,19 @@ jobs:
             libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev libwayland-dev \
             wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev
 
+      # The Visual Studio x64 environment (vcvars64) for the later steps: what it adds or changes goes to GITHUB_ENV.
       - name: Windows tools
         if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio with the C++ tools was not found" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$' -and [Environment]::GetEnvironmentVariable($Matches[1]) -ne $Matches[2]) {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
 
       - name: Windows Ninja
         if: runner.os == 'Windows'
@@ -81,7 +89,7 @@ jobs:
       # license and source (deps/ffmpeg). Windows builds it with MSVC under MSYS2's bash and make.
       - name: Cache FFmpeg
         id: ffmpeg-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v6
         with:
           path: deps/ffmpeg
           key: ffmpeg-${{ matrix.platform }}-${{ hashFiles('tools/release/build_ffmpeg.py') }}
@@ -106,6 +114,14 @@ jobs:
           rm -f /usr/bin/link.exe   # so MSVC's link.exe is found, not coreutils' link
           SFC_BASH="$(cygpath -w /usr/bin/bash.exe)" python tools/release/build_ffmpeg.py
 
+      # Saved now rather than at the end of the job, so a later failing step does not throw the build away.
+      - name: Save FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: deps/ffmpeg
+          key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
+
       - name: Configure PS2Recomp (recompiler and runtime, no game)
         shell: bash
         run: |
@@ -123,7 +139,7 @@ jobs:
       # ps2_runtime is everything of the game program except the code made from the game: building it here shows
       # the player's build will compile.
       - name: Build the recompiler and the runtime
-        run: cmake --build build/ps2recomp --target ps2_recomp ps2_runtime --parallel
+        run: cmake --build build/ps2recomp --target ps2_recomp ps2_runtime --parallel -- -k 0  # report every error
 
       - name: Build the launcher
         shell: bash
@@ -145,7 +161,7 @@ jobs:
             --recomp "build/ps2recomp/ps2xRecomp/ps2_recomp${{ matrix.exe }}" \
             --deps build/ps2recomp/_deps --ffmpeg deps/ffmpeg --archive "$name"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sfc-recomp-${{ matrix.platform }}
           path: |
@@ -160,11 +176,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           generate_release_notes: true
