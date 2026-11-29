@@ -52,13 +52,13 @@ hit = clamp(AGL_a - AGL_d, -40, 40) + LUK_a/2 + 60
     + {20, 28, 35}[L]
     - 10 if target class A, - 20 if target class T
     + 20 Charge + 50 Assault - 50 if target has Mind's Eye - 50 if attacker u+0x60 == 1 (a status)
-    + 30 per accessory/ability bit 0x10
+    + 30 per equipment slot with flag 0x10 (CountEquipFlag 0x143a60: u+0x1cc, +0x218, +0x264, +0x2b0)
     + DEF_d/10 if the target is on the player side   (probably a bug, see Quirks)
 hit = max(hit, 5);   hits when rand()%100 < hit
 ```
 
 **Crit** when `rand()%100 < LUK_a/2 + 10 + {0,5,10}[L] + (10 class W, 20 class B) + 10 Charge + 30 Assault
-+ 20 per bit 0x20`. A crit adds +0.5 to the multiplier and raises the minimum damage from 1 to 2.
++ 20 per equipment slot with flag 0x20`. A crit adds +0.5 to the multiplier and raises the minimum damage from 1 to 2.
 
 **Damage:**
 ```
@@ -97,13 +97,29 @@ damage = max(1, (attack - defense) * mult)
 ```
 Skills cannot crit and always hit. Status chance after a non-lethal hit: `LV_a * 0.2 + LUK_a - LUK_d - VIT_d/2` %.
 
+## Random numbers (rand 0x1ded28, RunFrame 0x103718)
+
+`rand()` is newlib's LCG on `*(u32*)0x31686c + 0x58`: `next = next * 1103515245 + 12345`, returns `next & 0x7fffffff`.
+It is called only when something is decided, never every frame. A normal attack makes, per target in the order of
+the target list (`battle+0x69c`, count at `+0x6c4`): the hit roll (`rand()%100 < hit`); on a hit, the damage roll
+(`90 + rand()%(LUK+1)`) and then the crit roll; a kill by the player side adds the EXP roll. Nothing else calls
+`rand()` during a player's turn, so the outcome of an attack follows from the RNG state and the choices made (which
+attacks, in what order), not from when Circle is released. `tools/tas_battle.py` models this and matches the game.
+
+The RNG is reseeded about every 20 s of game time: RunFrame adds the elapsed milliseconds (GetTimeMs 0x114ca8) to
+`framework+0x241c` (framework at 0x87c5c0) and, when it passes 20000, calls `srand(GetTimeMs())` and clears it. In a
+deterministic run the clock follows the frame count, so each reseed happens at a fixed frame with a fixed seed. An
+attack that resolves after a reseed rolls on the fresh seed; that is why moving a release by a few frames sometimes
+changed the damage.
+
 ## EXP and morale (0x131c08, 0x131d10)
 
 A kill by a player unit gives `LV_target * 50 * (90 + rand()%(LUK_a+1))/100 * stage multiplier (battle+0x794)`
 EXP, x1.2 with Effort; a second total gets 0.6 of it. The EXP does not go to the killer: AwardKill (0x131d10) adds it
 to battle-wide totals (`battle+0x798`, `+0x7a0`), the squad EXP (部隊経験値) that the Level Up menu spends on any unit.
 So who lands the kill only matters through the killer's LUK (the roll) and Effort. A kill moves the killer's side's
-morale by +3 (+6 with Rally) and the other side's by -4.
+morale by +3 (+6 with Rally) and the other side's by -4. Morale is `battle+0x784` (player) and `+0x788` (enemy),
+clamped to 0-150; the battle object is at 0xbbddc0 in battle 1.
 
 ## Quirks
 
@@ -218,3 +234,11 @@ button glyph is garbled in the English text); which button it is still needs tes
 
 What raises `u+0x11c`, tie-breaks between equal CTs, the +5 SP after Change, the AI's AP reserve (`battle+0x7a8`)
 and how it picks the attack level, and the fast-forward button.
+
+## Enemy wake-up distance (chapter 1, battle 1, Zombies)
+
+Measured, not yet read from the code: in its turn a Zombie walks toward the party only when some party unit is within
+about 79 units (x/z) of it. 76.8 and 78.6 woke one (it then walked about 60, its full movement); 79.6, 80.6 and more
+did not, and it stood still. Movement plus reach (60 + 15.9 + 9.8 / 2 = 80.8) is close to this, so it is probably
+"could it reach someone this turn". Units block each other's paths. The AI's cell searches are around 0x133cc8 and
+0x139058 (callers of the distance helper 0x16ca40), not labelled yet.

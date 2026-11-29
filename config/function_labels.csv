@@ -1482,3 +1482,31 @@ Address,Label,Category,Confidence,Evidence
 0x00144350,GetUnitAttackShape,battle,confirmed,"returns rec+0x288"
 0x00144360,GetUnitAttackRange,battle,confirmed,"returns rec+0x28c (float)"
 0x00144370,GetUnitAttackWidth,battle,confirmed,"returns rec+0x290 (float)"
+0x001442F0,GetUnitClass,battle,confirmed,"returns rec+0x20c (1 A, 2 T, 3 W, 4 B, 5 M); the hit chance uses it for the target's class penalty"
+0x00144340,GetUnitAttackType,battle,confirmed,returns rec+0x280; BattleNormalAttack takes the physical branch when it is 1
+0x00143A60,CountEquipFlag,battle,confirmed,"counts the equipment flag words u+0x1cc, +0x218, +0x264, +0x2b0 that have the given bit; crit +20 per bit 0x20, hit +30 per bit 0x10"
+0x001CEFC0,PadButtonTriggered,input,confirmed,"(pad, button 0-15, port): jump table on the button index to a per-button byte of the pad record (0 = Circle, 1 = Cross); callers: dialogue, UI latch; read-watch on the Circle copy at 0xc22084"
+0x0017AD30,DialogueStepMessage,event,confirmed,"current message (obj+0x18) phase at msg+0x1C: 2 draw text -> 3; 3 typing, Circle adds 1000 to obj+0x2C -> 4; 4 shown, Circle closes (obj+0x18 = 0); read-watch on the Circle copy during the Hiro tutorial"
+0x0017AF60,DialogueUpdate,event,confirmed,"calls DialogueStepMessage; with no current message takes the next of obj+0x24 messages from the array at obj+0x1C (32 bytes each, index obj+0x38), else sets done (obj+0x14)"
+0x0017BC08,DialogueManagerUpdate,event,confirmed,"walks the dialogue object list (+0 array, +4 count; sets +8 when any is active) and updates the active, unfinished ones; list at 0xc05680 in chapter 1 battle 1"
+0x0018B6B8,UiClickLatch,ui,likely,"while its latch word is 0, a Circle (PadButtonTriggered) stores the widget at latch+8 and 1 at latch+0; takes the Win/Lose window press on its first frame"
+0x00180950,BattleMenuOpen,battle,confirmed,"writes 1 to the command menu open flag 0x11fff28 when Circle opens a unit's menu (write watch)"
+0x00162640,BattleCopyInput,battle,likely,"each frame reads the pad copies (0xc21fc4) and writes the battle object's per-button words (battle+0x8dc = Circle); called from the scheduler and from 0x1223c8"
+0x00116CA8,InputReadButtons,input,likely,"called by UpdateInput each frame; reads the per-button pad words at 0xe29a08/0xe29b04"
+0x00139058,CollectAttackTargets,battle,confirmed,"fills battle+0x69c/+0x6c4: team filter, |trunc(dy)|<=0.01 for normal attacks with shape!=4, shape 1 circle/2 rectangle (angle sum)/3 cone (rec+0x294 deg)/4 circle around aim point; max 10; single-target (rec+0x284==0) keeps nearest to aim point (static read; shapes, multi and angle checked in RAM)"
+0x0012AC50,FaceAttackTarget,battle,confirmed,"faces the target; shape 2 beyond range-0.1 adds atan2(width/2,range) so the target sits at the rectangle corner"
+0x0013B4C0,FaceUnitTowardPoint,battle,confirmed,"dir = normalize(point - unit+0x84) with y=0, then SetUnitFacingDir"
+0x00140C60,SetUnitFacingDir,battle,confirmed,writes unit+0x9c = dir and unit+0x90 = dir (transformed by the unit+0xC frame if set)
+0x001406D0,RotateUnitFacing,battle,likely,"rotates unit+0x90 by an angle (deg) about an axis, copies it to +0x9c; clamped to +-15 with a parent frame"
+0x001387E0,FindFirstTargetInReach,battle,confirmed,first unit in turn-order list within CalcAttackReach (same height |dy|<0.001 if state 6 and shape!=4); 0 for shape 1
+0x00138B00,CycleAttackTarget,battle,likely,next/previous reachable target in turn-order list for pad buttons 7/6
+0x00138F00,ClampToBigUnitRadius,battle,likely,position of battle+0x81c unit clamped to its radius ([battle+0x814]+0x10) toward a reference point
+0x00129098,GetCommandAttackParams,battle,likely,"returns range and outputs shape/width/team mode for the current command (weapon, skill or item)"
+0x0012A188,FindSupportAttacker,battle,likely,when the active unit is under 1/4 HP: closest ally that can reach a target in 0x69c; writes battle+0x694/0x698
+0x00144380,GetUnitAttackAngle,battle,confirmed,"returns rec+0x294 (float, cone half-angle in degrees) (static read; shapes, multi and angle checked in RAM)"
+0x00144330,GetUnitAttackMulti,battle,likely,"returns rec+0x284; 0 means single target (nearest to aim point kept) (static read; shapes, multi and angle checked in RAM)"
+0x001059E8,AcosDegTable,math,likely,"clamp x to [-1,1], table[int(x*1000)+1000] at [0x3f3aa0]+0xcc; compared with 360 so degrees"
+0x002A7638,RwV3dNormalize,math,likely,"normalize vec3 a1 into a0, returns length"
+0x002A7750,RwV2dNormalize,math,likely,"normalize vec2 a1 into a0, returns length"
+0x0012AE98,BattleMain,battle,likely,"battle state machine (turn order, aiming, target collection calls at 0x12c600/0x12d404/0x12dd64/0x12f42c)"
+0x0013AB38,SetBattlePhase,battle,likely,"writes battle+0x80 (phase: 2 free control, 4 aiming, 6 attacking, 0x29 killing blow); traced with ctl watch"

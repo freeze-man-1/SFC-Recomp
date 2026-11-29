@@ -7,6 +7,7 @@
 #include "runtime/ee_scheduler.h"
 
 #include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -326,6 +327,17 @@ namespace
         const uint32_t state = READ32(kImpurePtr) + 0x58u;
         const uint32_t next = READ32(state) * 1103515245u + 12345u;
         WRITE32(state, next);
+        // PS2X_RAND_LOG=<file>: one line per call, "<vsync> <caller> <value>", to see which call decides a roll.
+        static std::FILE *s_log = [] {
+            const char *p = std::getenv("PS2X_RAND_LOG");
+            return p && *p ? std::fopen(p, "w") : nullptr;
+        }();
+        if (s_log)
+        {
+            std::fprintf(s_log, "%llu %08x %u\n", static_cast<unsigned long long>(runtime->memory().gs().vsyncTick.load()),
+                         GPR_U32(ctx, 31), next & 0x7FFFFFFFu);
+            std::fflush(s_log);
+        }
         SET_GPR_S32(ctx, 2, static_cast<int32_t>(next & 0x7FFFFFFFu));
         returnToCaller(ctx);
     }

@@ -51,6 +51,20 @@ Text: `PS2XMOV 1`, then `<vsync> <buttons> [lx ly rx ry]` lines. `<vsync>` count
 `PS2X_MOVIE_DUMP=<vsync>,...` writes the EE RAM at those frames to `ram_<vsync>.bin` in the working directory, for
 finding the first word two runs disagree on.
 
+## Frame-by-frame control
+
+`PS2X_CTL=<path>` stops the game at the first vertical blank and hands it to a tool through two FIFOs, `<path>.in`
+(commands) and `<path>.out` (one answer line each): `step N`, `pad B [lx ly rx ry]` (held from the frame about to
+run; `pad -` gives the pad back), `peek ADDR N`, `dump FILE`, `save FILE`, `load FILE`, `go`. `tools/tas_ctl.py`
+wraps it (`Game(state)`, `step`, `pad`, `i32`, `save`, `load`). One game can then try a press at frame t, look at
+RAM a few frames later, load the state back and try t+1, with no reboot: a binary search for the earliest frame a
+press works takes seconds.
+
+`PS2X_STATE_SAVE=<file>` with `PS2X_STATE_SAVE_AT=<vsync>` saves a state at that frame of a movie (in a battle a
+movie resumed from it gives the same RAM as the unbroken run). `tools/tas_probe.py run … --save F --save-at T` wraps
+it. `tools/tas_search.py PLAN.json OUT.mov` uses it to pull each press of a battle plan as early as it still ends the
+unit's turn, one turn at a time from saved checkpoints.
+
 ## Limits
 
 - A state saved during a story movie does not replay exactly: the host video decoder restarts on load. States
