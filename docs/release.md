@@ -1,0 +1,106 @@
+# Release: playing, building, publishing
+
+The release has no game code or data in it. It contains the launcher, the recompiler and the source code. The game is
+built on the player's own computer from the player's own disc.
+
+## For players
+
+You need:
+
+- Your own copy of **Spectral Force Chronicle** (Japan, PS2, SLPM-65967), either as a disc image (`.iso`) or as a
+  folder holding the disc's files. Make the image yourself from the disc. BIN/CUE, CSO and CHD images must be
+  converted to `.iso` first. No BIOS is needed.
+- An x86-64 processor with AVX2 (Intel Haswell from 2013 or later, AMD Excavator or Zen) and OpenGL ES 3.0 graphics.
+- Tools to build the game:
+  - **Linux:** Python 3.9+, CMake 3.21+ and GCC 13+ or Clang 17+. Ubuntu 24.04, for example:
+    `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev`.
+    For the movies, also install `libavcodec-dev libavformat-dev libswscale-dev libswresample-dev`.
+  - **Windows:** Python 3.9+ (python.org), CMake 3.21+, and Visual Studio 2022 or its Build Tools with
+    "Desktop development with C++". Start the launcher from a "x64 Native Tools Command Prompt" so the compiler is
+    found. CMake downloads FFmpeg for the movies.
+
+Steps:
+
+1. Unpack the release into a folder you can write to. The game is built inside it.
+2. Start `sfc-launcher`.
+3. **Game files:** choose your `.iso`, or the folder with the disc's files. An image is copied out to the data folder
+   (about 3 GB). Every file is checked against the SHA-1 of the original disc, and the location is saved.
+4. **Build:** the game's code is recompiled to C++ and compiled. This takes from about 15 minutes to an hour, and the
+   log shows progress. Run it again after updating the release.
+5. **Play.**
+
+In the game:
+
+| Key | Does |
+|---|---|
+| F10, or the controller's Guide / PS button | options: window mode, resolution, vsync, picture shape, filtering, internal resolution, volume, keyboard and controller bindings, stick dead zone, language |
+| F5 / F7 / F6 | save state / load state / next slot |
+| F1 | the runtime's debugger |
+
+Default keyboard controls: arrow keys = D-pad, X = Cross, C = Circle, Z = Square, V = Triangle, Q / E = L1 / R1,
+Left / Right Shift = L2 / R2, Enter = Start, Tab = Select, WASD = left stick, IJKL = right stick.
+
+### Where things are kept
+
+| What | Linux | Windows | macOS |
+|---|---|---|---|
+| Settings (`settings.ini`) | `~/.config/sfc-recomp` | `%APPDATA%\sfc-recomp` | `~/Library/Application Support/sfc-recomp` |
+| Copied disc, memory cards, save states | `~/.local/share/sfc-recomp` | `%LOCALAPPDATA%\sfc-recomp` | as settings |
+
+When a file named `portable.txt` sits next to the program, both live in the program's folder. `PS2X_CONFIG_DIR` and
+`PS2X_DATA_DIR` override them.
+
+Memory cards go in `mc0` / `mc1` next to the disc files, and save states in `states` next to the disc folder.
+`settings.ini` can move them (`[paths] memcard_dir`, `state_dir`). Every `PS2X_*` environment variable a developer
+sets still wins over the settings file.
+
+### Languages
+
+The game is in Japanese. The release includes no translation: a translation is made from the game's script, so
+publishing one would need the rights holder's permission. A translation you build yourself (`lang/README.md`) shows up
+in the options' language list when its `lang/<code>/build` folder is next to the disc folder (the data folder's `lang`
+when you imported an image).
+
+## For maintainers: publishing
+
+Pushes and pull requests build the bundles in GitHub Actions (`.github/workflows/release.yml`) for Linux x64 and
+Windows x64. A `v*` tag publishes them as a GitHub release. Locally:
+
+```bash
+python3 tools/release/make_bundle.py --out dist/sfc-recomp-linux-x64 --launcher build/launcher/sfc-launcher --recomp PS2Recomp/out/dev-sdl3/ps2xRecomp/ps2_recomp --deps deps/fetchcontent
+```
+
+Before the first public push:
+
+1. **PS2Recomp fork.** The fork's history contains the 89 VU1 programs translated from the game
+   (`ps2xRuntime/src/lib/vu/programs/vu1_*.cpp`, `program_list.inc`, added in c7e2a1e). Stop tracking them
+   (`git rm --cached`; `.gitignore` already lists them). Then publish a branch whose history never had them, for
+   example one new squashed commit on top of upstream. Set `ps2recomp.ref` to that commit, and set the repository
+   variable `PS2RECOMP_REPOSITORY` to the fork.
+2. **This repository.** Commit `overrides/clean/hand.h`, `hand.tsv` and `memory.h` (hand-written; the rest of
+   `overrides/clean` is generated). Never commit `*.po`, `lang/*/build`, `recomp/`, `overrides/native_auto/`, `disc/`,
+   `iso/`, `states/`, `tas/`.
+3. Run the check on both and fix anything it lists:
+
+   ```bash
+   python3 tools/release/check_no_game_data.py --git . PS2Recomp
+   ```
+
+The check also runs in CI, before the build and on every bundle. It refuses the disc's own files (by SHA-1, from
+`launcher/data/slpm_65967.sha1`), disc images, save states, translation catalogs and built language packs. It also
+refuses code made from the game: recompiled functions, lifted native functions and VU1 programs.
+
+The hand-written overrides (`overrides/*.cpp`, `overrides/clean/hand.h`) are new code that reimplements what the game
+and its libraries do, in the way an emulator's high-level emulation does. They contain no code or data taken from the
+game. Keep them that way.
+
+### What the player's build does
+
+`tools/setup/build_game.py` runs the same steps as `tools/regen.sh` from the committed config, then compiles:
+
+1. `ps2_recomp` with `config/SLPM_659.67.final.toml` produces `recomp/output/`, then `tools/patch_idle_loops.py`.
+2. `tools/native/leaves.py` and `lift.py` produce `overrides/clean/` and `overrides/native_auto/`.
+3. `tools/vu1/lift_all.py` produces the VU1 programs.
+4. CMake builds `ps2EntryRunner` as RelWithDebInfo `-O2`, without LTO, into `game/sfc-game`.
+
+It refuses an ELF whose SHA-1 is not the one the config was made for.

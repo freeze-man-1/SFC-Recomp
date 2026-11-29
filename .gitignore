@@ -9,7 +9,11 @@
 /runs/
 /recomp/
 /overrides/native_auto/
-/overrides/clean/
+# made by tools/native/leaves.py from the game's code, except the hand-written files it builds on
+/overrides/clean/*
+!/overrides/clean/hand.h
+!/overrides/clean/hand.tsv
+!/overrides/clean/memory.h
 # Separate repositories / third-party checkouts
 /PS2Recomp/
 /deps/
@@ -27,3 +31,9 @@ __pycache__/
 # Save states (F5/F7 in the game window): RAM images of the copyrighted game
 /states/
 /tas/
+
+# Builds: the launcher, and the game built on this machine by tools/setup/build_game.py
+/build/
+/game/
+/bin/
+/dist/

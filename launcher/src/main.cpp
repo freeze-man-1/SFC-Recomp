@@ -1,0 +1,771 @@
+// Launcher for the recompiled Spectral Force Chronicle: the first-run and start-up screen.
+//
+//   1. Game files: the player picks their disc image (.iso), which is copied out to the data folder, or a folder with
+//      the disc's files. Either is checked against the SHA-1 of every file of SLPM-65967 (data/slpm_65967.sha1).
+//   2. Build: no game code ships with the release, so the game is made on this machine from the player's disc
+//      (tools/setup/build_game.py: recompiler, native ports, VU1 translation, then the C++ compiler).
+//   3. Play: starts the built program, which finds the game files through the shared settings file.
+//
+// Command line (also used by tests): --extract <iso> <dir>, --check <dir>, --hash-tree <dir> (prints a manifest).
+#include "game_files.h"
+#include "runtime/ps2_settings.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#include "imgui.h"
+#include "imgui_impl_sdl3.h"
+#include "imgui_impl_sdlrenderer3.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace fs = std::filesystem;
+using ps2x::settings::pathFromUtf8;
+using ps2x::settings::pathToUtf8;
+
+namespace
+{
+    constexpr const char *kTitle = "Spectral Force Chronicle (recompiled)";
+    constexpr const char *kElf = "SLPM_659.67";
+#if defined(_WIN32)
+    constexpr const char *kExe = ".exe";
+    constexpr char kPathSep = ';';
+#else
+    constexpr const char *kExe = "";
+    constexpr char kPathSep = ':';
+#endif
+
+    // The folder holding tools/setup/build_game.py: SFC_ROOT, else the launcher's folder or one above it.
+    fs::path findRoot()
+    {
+        if (const char *r = std::getenv("SFC_ROOT"); r && *r)
+            return pathFromUtf8(r);
+        fs::path dir = ps2x::settings::executableDir();
+        for (int i = 0; i < 4 && !dir.empty(); ++i, dir = dir.parent_path())
+        {
+            std::error_code ec;
+            if (fs::exists(dir / "tools" / "setup" / "build_game.py", ec))
+                return dir;
+            if (dir == dir.parent_path())
+                break;
+        }
+        return ps2x::settings::executableDir();
+    }
+
+    std::optional<fs::path> findOnPath(const std::vector<std::string> &names)
+    {
+        const char *path = std::getenv("PATH");
+        if (!path)
+            return std::nullopt;
+        std::string all = path;
+        size_t start = 0;
+        while (start <= all.size())
+        {
+            const size_t end = std::min(all.find(kPathSep, start), all.size());
+            const fs::path dir = all.substr(start, end - start);
+            for (const std::string &n : names)
+            {
+                std::error_code ec;
+                const fs::path p = dir / n;
+                if (!dir.empty() && fs::is_regular_file(p, ec))
+                    return p;
+            }
+            start = end + 1;
+        }
+        return std::nullopt;
+    }
+
+    std::vector<std::string> pythonCommand()
+    {
+#if defined(_WIN32)
+        if (auto p = findOnPath({"py.exe"}))
+            return {pathToUtf8(*p), "-3"};
+        for (const char *n : {"python.exe", "python3.exe"})
+            if (auto p = findOnPath({n}); p && p->string().find("WindowsApps") == std::string::npos)
+                return {pathToUtf8(*p)};
+#else
+        for (const char *n : {"python3", "python"})
+            if (auto p = findOnPath({n}))
+                return {pathToUtf8(*p)};
+#endif
+        return {};
+    }
+
+    std::string humanSize(uint64_t bytes)
+    {
+        char buf[32];
+        if (bytes >= (1ull << 30))
+            std::snprintf(buf, sizeof(buf), "%.2f GB", bytes / double(1ull << 30));
+        else
+            std::snprintf(buf, sizeof(buf), "%.1f MB", bytes / double(1ull << 20));
+        return buf;
+    }
+
+    // ---- background jobs ---------------------------------------------------------------------------------------
+
+    struct Job
+    {
+        std::thread thread;
+        std::atomic<bool> running{false};
+        game_files::Progress progress;
+        std::mutex mutex;
+        std::string label;  // what it is doing
+        std::string result; // set when it ends
+        bool success = false;
+        std::vector<std::string> log;
+        std::string step; // "@@step" text of the build
+        SDL_Process *process = nullptr;
+
+        void start(std::string what, std::function<void(Job &)> work)
+        {
+            if (thread.joinable())
+                thread.join();
+            progress.done = 0;
+            progress.total = 0;
+            progress.cancel = false;
+            {
+                std::lock_guard lock(mutex);
+                label = std::move(what);
+                result.clear();
+                step.clear();
+                log.clear();
+                success = false;
+            }
+            running = true;
+            thread = std::thread([this, work = std::move(work)] {
+                work(*this);
+                running = false;
+            });
+        }
+        void finish(bool ok, std::string text)
+        {
+            std::lock_guard lock(mutex);
+            success = ok;
+            result = std::move(text);
+        }
+        void addLog(const std::string &line)
+        {
+            std::lock_guard lock(mutex);
+            log.push_back(line);
+            if (log.size() > 5000)
+                log.erase(log.begin(), log.begin() + 1000);
+        }
+        ~Job()
+        {
+            progress.cancel = true;
+            if (process)
+                SDL_KillProcess(process, true);
+            if (thread.joinable())
+                thread.join();
+        }
+    };
+
+    struct App
+    {
+        fs::path root;
+        fs::path manifestPath;
+        game_files::Manifest manifest;
+        std::string manifestError;
+
+        enum class Files
+        {
+            None,
+            Unchecked,
+            Ready,
+            Problem
+        } files = Files::None;
+        std::string filesMessage;
+
+        Job filesJob;
+        Job buildJob;
+
+        std::mutex dialogMutex;
+        std::optional<std::pair<bool, std::string>> dialogResult; // {isIso, path}
+
+        bool autoScroll = true;
+        bool launched = false;
+        std::string launchError;
+    };
+
+    auto &settings() { return ps2x::settings::global(); }
+
+    fs::path discDir() { return pathFromUtf8(settings().get("game.disc_dir")); }
+
+    fs::path programPath()
+    {
+        const std::string p = settings().get("game.program");
+        return p.empty() ? fs::path() : pathFromUtf8(p);
+    }
+
+    bool programBuilt()
+    {
+        std::error_code ec;
+        const fs::path p = programPath();
+        return !p.empty() && fs::is_regular_file(p, ec);
+    }
+
+    void refreshFiles(App &app)
+    {
+        const fs::path dir = discDir();
+        if (dir.empty())
+        {
+            app.files = App::Files::None;
+            app.filesMessage = "Choose your copy of the game.";
+            return;
+        }
+        if (!game_files::quickCheck(dir, app.manifest))
+        {
+            app.files = App::Files::Problem;
+            app.filesMessage = "Files missing or changed in " + pathToUtf8(dir) + ". Choose the game again.";
+            return;
+        }
+        if (settings().get("game.disc_checked") == app.manifest.isoSha1)
+        {
+            app.files = App::Files::Ready;
+            app.filesMessage = "Checked: " + app.manifest.title;
+        }
+        else
+        {
+            app.files = App::Files::Unchecked;
+            app.filesMessage = "Not checked yet.";
+        }
+    }
+
+    void acceptFolder(App &app, const fs::path &dir)
+    {
+        settings().set("game.disc_dir", pathToUtf8(dir));
+        settings().set("game.elf", kElf);
+        settings().set("game.disc_checked", app.manifest.isoSha1);
+        ps2x::settings::saveGlobal();
+    }
+
+    void startCheckFolder(App &app, const fs::path &dir)
+    {
+        app.filesJob.start("Checking " + pathToUtf8(dir), [&app, dir](Job &job) {
+            const auto r = game_files::checkFolder(dir, app.manifest, job.progress);
+            if (job.progress.cancel)
+                return job.finish(false, "Cancelled.");
+            if (!r.ok)
+            {
+                std::string text = "This is not an unchanged copy of " + app.manifest.title + ".";
+                if (!r.missing.empty())
+                    text += "\nMissing (" + std::to_string(r.missing.size()) + "): " + r.missing.front() + (r.missing.size() > 1 ? ", ..." : "");
+                if (!r.wrong.empty())
+                    text += "\nDifferent (" + std::to_string(r.wrong.size()) + "): " + r.wrong.front() + (r.wrong.size() > 1 ? ", ..." : "");
+                return job.finish(false, text);
+            }
+            acceptFolder(app, dir);
+            job.finish(true, "All " + std::to_string(app.manifest.files.size()) + " files match.");
+        });
+    }
+
+    void startImportIso(App &app, const fs::path &iso)
+    {
+        const fs::path dir = ps2x::settings::dataDir() / "disc";
+        app.filesJob.start("Copying the game out of " + pathToUtf8(iso.filename()), [&app, iso, dir](Job &job) {
+            std::vector<game_files::IsoEntry> entries;
+            std::string error, sha;
+            if (!game_files::listIso(iso, entries, error))
+                return job.finish(false, error);
+            const bool hasElf = std::any_of(entries.begin(), entries.end(), [](const auto &e) { return e.path == kElf; });
+            if (!hasElf)
+                return job.finish(false, "This disc is not Spectral Force Chronicle (SLPM-65967): no " + std::string(kElf) + " on it.");
+            if (!game_files::extractIso(iso, dir, job.progress, sha, error))
+                return job.finish(false, error);
+            if (sha == app.manifest.isoSha1)
+            {
+                acceptFolder(app, dir);
+                return job.finish(true, "The image matches the known good dump (SHA-1 " + sha + ").");
+            }
+            // Another dump of the same disc (different padding): the files are what matters.
+            job.addLog("image SHA-1 " + sha + " is not the known dump; checking the files instead");
+            {
+                std::lock_guard lock(job.mutex);
+                job.label = "Checking the copied files";
+            }
+            const auto r = game_files::checkFolder(dir, app.manifest, job.progress);
+            if (!r.ok)
+                return job.finish(false, "The disc's files differ from SLPM-65967 (" + std::to_string(r.missing.size() + r.wrong.size()) +
+                                             " files). Only the original Japanese release is supported.");
+            acceptFolder(app, dir);
+            job.finish(true, "All " + std::to_string(app.manifest.files.size()) + " files match.");
+        });
+    }
+
+    void startBuild(App &app)
+    {
+        const auto python = pythonCommand();
+        app.buildJob.start("Building the game", [&app, python](Job &job) {
+            if (python.empty())
+                return job.finish(false, "Python 3 was not found. Install it (python.org), then try again.");
+            std::vector<std::string> args = python;
+            const fs::path out = app.root / "game";
+            for (std::string a : {pathToUtf8(app.root / "tools" / "setup" / "build_game.py"), std::string("--elf"),
+                                  pathToUtf8(discDir() / settings().get("game.elf", kElf)), std::string("--out"), pathToUtf8(out)})
+                args.push_back(a);
+            std::vector<const char *> argv;
+            for (const auto &a : args)
+                argv.push_back(a.c_str());
+            argv.push_back(nullptr);
+            job.addLog("$ " + [&] { std::string s; for (const auto &a : args) s += a + " "; return s; }());
+
+            SDL_Environment *env = SDL_CreateEnvironment(true);
+            SDL_SetEnvironmentVariable(env, "PYTHONUNBUFFERED", "1", true);
+            SDL_PropertiesID props = SDL_CreateProperties();
+            SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv.data());
+            SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env);
+            SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_NULL);
+            SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+            SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+            SDL_Process *proc = SDL_CreateProcessWithProperties(props);
+            SDL_DestroyProperties(props);
+            SDL_DestroyEnvironment(env);
+            if (!proc)
+                return job.finish(false, std::string("Could not start Python: ") + SDL_GetError());
+            job.process = proc;
+            SDL_IOStream *out_stream = SDL_GetProcessOutput(proc);
+            std::string pending, program, error;
+            char buf[4096];
+            for (;;)
+            {
+                const size_t n = SDL_ReadIO(out_stream, buf, sizeof(buf));
+                if (n == 0)
+                {
+                    if (SDL_GetIOStatus(out_stream) == SDL_IO_STATUS_NOT_READY)
+                    {
+                        SDL_Delay(20);
+                        continue;
+                    }
+                    break;
+                }
+                pending.append(buf, n);
+                for (size_t nl; (nl = pending.find_first_of("\r\n")) != std::string::npos;)
+                {
+                    std::string line = pending.substr(0, nl);
+                    pending.erase(0, nl + 1);
+                    if (line.empty())
+                        continue;
+                    if (line.rfind("@@step ", 0) == 0)
+                    {
+                        std::lock_guard lock(job.mutex);
+                        job.step = line.substr(7);
+                    }
+                    else if (line.rfind("@@done ", 0) == 0)
+                        program = line.substr(7);
+                    else if (line.rfind("@@error ", 0) == 0)
+                        error = line.substr(8);
+                    // Compiler progress: "[ 42%]" (Make) or "[123/4567]" (Ninja).
+                    unsigned a = 0, b = 0;
+                    if (std::sscanf(line.c_str(), "[%u/%u]", &a, &b) == 2 && b > 0)
+                        job.progress.done = a, job.progress.total = b;
+                    else if (std::sscanf(line.c_str(), "[%u%%]", &a) == 1)
+                        job.progress.done = a, job.progress.total = 100;
+                    job.addLog(line);
+                }
+            }
+            int code = -1;
+            SDL_WaitProcess(proc, true, &code);
+            job.process = nullptr;
+            SDL_DestroyProcess(proc);
+            if (job.progress.cancel)
+                return job.finish(false, "Cancelled.");
+            if (code != 0 || program.empty())
+                return job.finish(false, error.empty() ? "The build failed (exit " + std::to_string(code) + "); see the log." : error);
+            settings().set("game.program", program);
+            ps2x::settings::saveGlobal();
+            job.finish(true, "Built " + program);
+        });
+    }
+
+    bool launchGame(App &app)
+    {
+        const std::string program = pathToUtf8(programPath());
+        const char *argv[] = {program.c_str(), nullptr};
+        SDL_PropertiesID props = SDL_CreateProperties();
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv);
+        SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+        SDL_Process *proc = SDL_CreateProcessWithProperties(props);
+        SDL_DestroyProperties(props);
+        if (!proc)
+        {
+            app.launchError = std::string("Could not start the game: ") + SDL_GetError();
+            return false;
+        }
+        SDL_DestroyProcess(proc);
+        return true;
+    }
+
+    void SDLCALL onDialog(void *user, const char *const *files, int filter)
+    {
+        (void)filter;
+        auto *pending = static_cast<std::pair<App *, bool> *>(user);
+        App &app = *pending->first;
+        const bool iso = pending->second;
+        delete pending;
+        if (!files || !files[0])
+            return;
+        std::lock_guard lock(app.dialogMutex);
+        app.dialogResult = std::make_pair(iso, std::string(files[0]));
+    }
+
+    // Grey text that wraps (paths can be long).
+    void note(const std::string &text)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", text.c_str());
+        ImGui::PopStyleColor();
+    }
+
+    void progressBar(Job &job)
+    {
+        const uint64_t done = job.progress.done, total = job.progress.total;
+        const float f = total ? static_cast<float>(double(done) / double(total)) : 0.0f;
+        char overlay[64] = "";
+        if (total > 1000)
+            std::snprintf(overlay, sizeof(overlay), "%s / %s", humanSize(done).c_str(), humanSize(total).c_str());
+        else if (total)
+            std::snprintf(overlay, sizeof(overlay), "%d%%", static_cast<int>(f * 100.0f));
+        ImGui::ProgressBar(total ? f : -1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(-FLT_MIN, 0), overlay);
+    }
+
+    void drawResult(Job &job)
+    {
+        std::lock_guard lock(job.mutex);
+        if (job.result.empty())
+            return;
+        ImGui::PushStyleColor(ImGuiCol_Text, job.success ? ImVec4(0.5f, 0.9f, 0.5f, 1) : ImVec4(1.0f, 0.5f, 0.4f, 1));
+        ImGui::TextWrapped("%s", job.result.c_str());
+        ImGui::PopStyleColor();
+    }
+
+    void drawUi(App &app, SDL_Window *window)
+    {
+        {
+            std::optional<std::pair<bool, std::string>> picked;
+            {
+                std::lock_guard lock(app.dialogMutex);
+                picked.swap(app.dialogResult);
+            }
+            if (picked)
+            {
+                if (picked->first)
+                    startImportIso(app, pathFromUtf8(picked->second));
+                else
+                    startCheckFolder(app, pathFromUtf8(picked->second));
+            }
+        }
+        static bool wasRunning = false;
+        const bool filesBusy = app.filesJob.running, buildBusy = app.buildJob.running;
+        if (wasRunning && !filesBusy)
+            refreshFiles(app);
+        wasRunning = filesBusy;
+
+        const ImGuiViewport *vp = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(vp->WorkPos);
+        ImGui::SetNextWindowSize(vp->WorkSize);
+        ImGui::Begin("launcher", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+
+        ImGui::TextUnformatted(kTitle);
+        note("You need your own copy of the game: Spectral Force Chronicle, Japanese PS2 release SLPM-65967.");
+        if (!app.manifestError.empty())
+        {
+            ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", app.manifestError.c_str());
+            ImGui::End();
+            return;
+        }
+
+        ImGui::SeparatorText("1. Game files");
+        const ImVec4 colors[] = {ImVec4(0.8f, 0.8f, 0.8f, 1), ImVec4(1, 0.85f, 0.4f, 1), ImVec4(0.5f, 0.9f, 0.5f, 1), ImVec4(1, 0.5f, 0.4f, 1)};
+        ImGui::TextColored(colors[static_cast<int>(app.files)], "%s", app.filesMessage.c_str());
+        if (!discDir().empty())
+            note(pathToUtf8(discDir()));
+        ImGui::BeginDisabled(filesBusy || buildBusy);
+        if (ImGui::Button("Choose disc image (.iso)..."))
+        {
+            static const SDL_DialogFileFilter filters[] = {{"PS2 disc image", "iso"}, {"All files", "*"}};
+            SDL_ShowOpenFileDialog(onDialog, new std::pair<App *, bool>(&app, true), window, filters, 2, nullptr, false);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Choose disc folder..."))
+            SDL_ShowOpenFolderDialog(onDialog, new std::pair<App *, bool>(&app, false), window, nullptr, false);
+        if (app.files == App::Files::Unchecked)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Check files"))
+                startCheckFolder(app, discDir());
+        }
+        ImGui::EndDisabled();
+        note("An image is copied out to " + pathToUtf8(ps2x::settings::dataDir() / "disc") + " (about 3 GB).");
+        if (filesBusy)
+        {
+            {
+                std::lock_guard lock(app.filesJob.mutex);
+                ImGui::TextUnformatted(app.filesJob.label.c_str());
+            }
+            progressBar(app.filesJob);
+            if (ImGui::Button("Cancel##files"))
+                app.filesJob.progress.cancel = true;
+        }
+        else
+            drawResult(app.filesJob);
+
+        ImGui::SeparatorText("2. Build the game");
+        ImGui::TextWrapped("The game's code is converted and compiled on this computer from your disc; nothing of the game "
+                           "comes with this download. It needs Python 3, CMake and a C++ compiler, and takes from about 15 "
+                           "minutes to an hour.");
+        if (programBuilt())
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, colors[2]);
+            ImGui::TextWrapped("Built: %s", pathToUtf8(programPath()).c_str());
+            ImGui::PopStyleColor();
+        }
+        ImGui::BeginDisabled(filesBusy || buildBusy || app.files != App::Files::Ready);
+        if (ImGui::Button(programBuilt() ? "Rebuild" : "Build"))
+            startBuild(app);
+        ImGui::EndDisabled();
+        if (buildBusy)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel##build"))
+            {
+                app.buildJob.progress.cancel = true;
+                if (app.buildJob.process)
+                    SDL_KillProcess(app.buildJob.process, true);
+            }
+            std::lock_guard lock(app.buildJob.mutex);
+            ImGui::TextUnformatted(app.buildJob.step.c_str());
+        }
+        if (buildBusy)
+            progressBar(app.buildJob);
+        else
+            drawResult(app.buildJob);
+        bool hasLog;
+        {
+            std::lock_guard lock(app.buildJob.mutex);
+            hasLog = !app.buildJob.log.empty();
+        }
+        if (hasLog && ImGui::CollapsingHeader("Build log", buildBusy ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+        {
+            ImGui::Checkbox("Follow", &app.autoScroll);
+            ImGui::BeginChild("log", ImVec2(0, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 3.2f),
+                              ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+            {
+                std::lock_guard lock(app.buildJob.mutex);
+                ImGuiListClipper clip;
+                clip.Begin(static_cast<int>(app.buildJob.log.size()));
+                while (clip.Step())
+                    for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i)
+                        ImGui::TextUnformatted(app.buildJob.log[static_cast<size_t>(i)].c_str());
+            }
+            if (app.autoScroll && buildBusy)
+                ImGui::SetScrollHereY(1.0f);
+            ImGui::EndChild();
+        }
+
+        ImGui::SeparatorText("3. Play");
+        const bool canPlay = app.files == App::Files::Ready && programBuilt() && !buildBusy && !filesBusy;
+        ImGui::BeginDisabled(!canPlay);
+        if (ImGui::Button("Play", ImVec2(200, 0)) || (canPlay && ImGui::IsKeyPressed(ImGuiKey_Enter, false)))
+            app.launched = launchGame(app);
+        ImGui::EndDisabled();
+        note("In the game: F10 or the controller's Guide button opens the options (display, sound, controls, language); "
+             "F5 / F7 save / load a state.");
+        if (!app.launchError.empty())
+            ImGui::TextColored(colors[3], "%s", app.launchError.c_str());
+        note("Settings: " + pathToUtf8(ps2x::settings::settingsPath()));
+        ImGui::End();
+    }
+
+    // ---- command line -------------------------------------------------------------------------------------------
+
+    int commandLine(int argc, char **argv, App &app)
+    {
+        const fs::path &manifestPath = app.manifestPath;
+        const std::string cmd = argv[1];
+        if (cmd == "--build" && argc == 2)
+        {
+            // What the Build button does, without the window: builds from the saved game files, prints the log.
+            std::string error;
+            if (!game_files::loadManifest(manifestPath, app.manifest, error))
+            {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+            refreshFiles(app);
+            if (app.files != App::Files::Ready)
+            {
+                std::fprintf(stderr, "game files not ready: %s\n", app.filesMessage.c_str());
+                return 2;
+            }
+            startBuild(app);
+            size_t shown = 0;
+            while (app.buildJob.running || shown == 0)
+            {
+                SDL_Delay(200);
+                std::lock_guard lock(app.buildJob.mutex);
+                for (; shown < app.buildJob.log.size(); ++shown)
+                    std::printf("%s\n", app.buildJob.log[shown].c_str());
+                std::fflush(stdout);
+                if (!app.buildJob.running && !app.buildJob.result.empty())
+                    break;
+            }
+            app.buildJob.thread.join();
+            std::lock_guard lock(app.buildJob.mutex);
+            for (; shown < app.buildJob.log.size(); ++shown)
+                std::printf("%s\n", app.buildJob.log[shown].c_str());
+            std::printf("%s: %s\n", app.buildJob.success ? "ok" : "FAILED", app.buildJob.result.c_str());
+            return app.buildJob.success ? 0 : 1;
+        }
+        if (cmd == "--hash-tree" && argc == 3)
+        {
+            std::vector<fs::path> files;
+            for (const auto &e : fs::recursive_directory_iterator(pathFromUtf8(argv[2])))
+                if (e.is_regular_file())
+                    files.push_back(e.path());
+            std::sort(files.begin(), files.end());
+            for (const fs::path &f : files)
+                std::printf("%s %llu %s\n", game_files::sha1File(f).c_str(), static_cast<unsigned long long>(fs::file_size(f)),
+                            pathToUtf8(fs::relative(f, pathFromUtf8(argv[2]))).c_str());
+            return 0;
+        }
+        game_files::Manifest m;
+        std::string error;
+        const bool haveManifest = game_files::loadManifest(manifestPath, m, error);
+        if (!haveManifest && cmd != "--extract")
+        {
+            std::fprintf(stderr, "%s\n", error.c_str());
+            return 2;
+        }
+        if (cmd == "--extract" && argc == 4)
+        {
+            game_files::Progress p;
+            std::string sha;
+            if (!game_files::extractIso(pathFromUtf8(argv[2]), pathFromUtf8(argv[3]), p, sha, error))
+            {
+                std::fprintf(stderr, "extract failed: %s\n", error.c_str());
+                return 1;
+            }
+            std::printf("image sha1 %s (%s)\n", sha.c_str(), sha == m.isoSha1 ? "known good dump" : "not the known dump");
+            return 0;
+        }
+        if (cmd == "--check" && argc == 3)
+        {
+            game_files::Progress p;
+            const auto r = game_files::checkFolder(pathFromUtf8(argv[2]), m, p);
+            for (const auto &f : r.missing)
+                std::printf("missing %s\n", f.c_str());
+            for (const auto &f : r.wrong)
+                std::printf("different %s\n", f.c_str());
+            std::printf("%s\n", r.ok ? "ok" : "FAILED");
+            return r.ok ? 0 : 1;
+        }
+        std::fprintf(stderr, "usage: sfc-launcher [--extract ISO DIR | --check DIR | --hash-tree DIR | --build]\n");
+        return 2;
+    }
+}
+
+int main(int argc, char **argv)
+{
+    App app;
+    app.root = findRoot();
+    app.manifestPath = ps2x::settings::executableDir() / "data" / "slpm_65967.sha1";
+    if (std::error_code ec; !fs::exists(app.manifestPath, ec))
+        app.manifestPath = app.root / "launcher" / "data" / "slpm_65967.sha1";
+    if (argc > 1)
+        return commandLine(argc, argv, app);
+    if (!game_files::loadManifest(app.manifestPath, app.manifest, app.manifestError))
+        app.manifestError = "The launcher's data files are missing: " + app.manifestError;
+    else
+        refreshFiles(app);
+
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
+    {
+        std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+        return 1;
+    }
+    const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    const float ui = std::clamp(scale > 0 ? scale : 1.0f, 1.0f, 3.0f);
+    SDL_Window *window = SDL_CreateWindow(kTitle, static_cast<int>(900 * ui), static_cast<int>(680 * ui),
+                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_Renderer *renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
+    if (!renderer)
+    {
+        std::fprintf(stderr, "window: %s\n", SDL_GetError());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kTitle, SDL_GetError(), nullptr);
+        return 1;
+    }
+    SDL_SetRenderVSync(renderer, 1);
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    ImGui::StyleColorsDark();
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.ScaleAllSizes(ui);
+    style.FontScaleMain = 1.25f * ui;
+    style.FrameRounding = 4.0f * ui;
+    style.WindowPadding = ImVec2(18 * ui, 14 * ui);
+    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+
+    // SFC_LAUNCHER_SCREENSHOT=<file.bmp>: save one picture of the window after a second and quit (tests).
+    const char *shot = std::getenv("SFC_LAUNCHER_SCREENSHOT");
+    const uint64_t t0 = SDL_GetTicks();
+
+    bool done = false;
+    while (!done && !app.launched)
+    {
+        SDL_Event e;
+        while (SDL_PollEvent(&e))
+        {
+            ImGui_ImplSDL3_ProcessEvent(&e);
+            if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                done = true;
+        }
+        if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)
+        {
+            SDL_Delay(50);
+            continue;
+        }
+        ImGui_ImplSDLRenderer3_NewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        ImGui::NewFrame();
+        drawUi(app, window);
+        ImGui::Render();
+        SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+        SDL_SetRenderDrawColor(renderer, 20, 22, 28, 255);
+        SDL_RenderClear(renderer);
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+        if (shot && SDL_GetTicks() - t0 > 1500)
+        {
+            if (SDL_Surface *s = SDL_RenderReadPixels(renderer, nullptr))
+            {
+                SDL_SaveBMP(s, shot);
+                SDL_DestroySurface(s);
+            }
+            done = true;
+        }
+        SDL_RenderPresent(renderer);
+    }
+
+    app.filesJob.progress.cancel = true;
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}

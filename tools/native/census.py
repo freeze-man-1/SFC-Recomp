@@ -29,7 +29,8 @@ def shape(o):
 def main():
     sym = {int(r['Start'], 16): (int(r['End'], 16), r['Name']) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv'))}
     starts = sorted(sym)
-    lifted = {int(l.strip()[:-4].rsplit('_0x', 1)[1], 16) for l in open(AUTO + 'sfc_lifted.txt') if l.strip()} # by address: names change
+    lifted_txt = AUTO + 'sfc_lifted.txt'   # absent before the first lift.py run (a fresh set-up)
+    lifted = {int(l.strip()[:-4].rsplit('_0x', 1)[1], 16) for l in open(lifted_txt) if l.strip()} if os.path.exists(lifted_txt) else set() # by address: names change
     ix = ROOT + '/overrides/clean/index.tsv'
     clean = {int(l.split('\t')[0], 16) for l in open(ix) if l.strip()} if os.path.exists(ix) else set()
     hand = set()

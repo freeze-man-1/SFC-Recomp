@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Assemble a release bundle: the launcher, the recompiler, and the sources the player's machine builds the game from.
+
+Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--archive NAME]
+
+  DIR/sfc-launcher[.exe], DIR/data/slpm_65967.sha1   the start-up screen and the disc's known hashes
+  DIR/bin/ps2_recomp[.exe]                          the MIPS-to-C++ recompiler
+  DIR/tools, config, overrides, docs/function-census.csv
+                                                    this repository's files (what git tracks or would track)
+  DIR/PS2Recomp/                                    the runtime's sources (what git tracks there)
+  DIR/deps/fetchcontent/<name>-src                  third-party sources CMake would otherwise download (--deps: a
+                                                    folder of *-src directories, e.g. a build's _deps)
+
+Nothing of the game is copied: files made from it are left out by name, and tools/release/check_no_game_data.py checks
+the result (this script runs it and fails when it finds anything). --archive also writes NAME.zip (Windows) or
+NAME.tar.gz next to DIR.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_no_game_data as check  # noqa: E402
+
+# This repository: only what the player's build needs, plus the documents.
+OWN_PREFIXES = ("tools/", "config/", "overrides/", "lang/README.md", "lang/settings.ini", "README", "LICENSE",
+                "docs/function-census.csv", "docs/release.md", "launcher/data/")
+OWN_SKIP = ("tools/tas", "tools/b1_plan", "config/analyzer/")
+# PS2Recomp: everything it tracks except other platforms' ports and tools the build does not use.
+FORK_SKIP = ("android/", "vita/", "ps2xStudio/", "ps2xRuntime/vita/", ".github/")
+
+
+def listed(repo, others):
+    cmd = ["git", "-C", repo, "ls-files", "-z", "--cached"] + (["--others", "--exclude-standard"] if others else [])
+    out = subprocess.run(cmd, check=True, capture_output=True).stdout.decode("utf-8")
+    return sorted({p for p in out.split("\0") if p})
+
+
+def copy_tree_files(src_root, rels, dst_root, hashes):
+    copied = 0
+    for rel in rels:
+        src = os.path.join(src_root, rel)
+        if not os.path.isfile(src) or os.path.islink(src):
+            continue  # deleted in the working tree, or a link to generated code
+        if check.problems(rel, src, hashes):
+            continue  # made from the game: never shipped
+        dst = os.path.join(dst_root, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(src, dst)
+        copied += 1
+    return copied
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--launcher", required=True)
+    ap.add_argument("--recomp", required=True)
+    ap.add_argument("--deps", action="append", default=[], help="folder of <name>-src dirs (repeatable)")
+    ap.add_argument("--deps-names", default="sdl3,stb,imgui",
+                    help="which of them the game build uses (comma-separated; with a prebuilt ps2_recomp only the runtime's)")
+    ap.add_argument("--archive")
+    a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    if os.path.exists(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    hashes = check.disc_hashes()
+
+    own = [p for p in listed(ROOT, True) if p.startswith(OWN_PREFIXES) and not p.startswith(OWN_SKIP)]
+    n_own = copy_tree_files(ROOT, own, out, hashes)
+    fork_root = os.path.join(ROOT, "PS2Recomp")
+    fork = [p for p in listed(fork_root, True) if not p.startswith(FORK_SKIP)]
+    n_fork = copy_tree_files(fork_root, fork, os.path.join(out, "PS2Recomp"), hashes)
+
+    exe = ".exe" if a.launcher.lower().endswith(".exe") else ""
+    shutil.copy2(a.launcher, os.path.join(out, "sfc-launcher" + exe))
+    os.makedirs(os.path.join(out, "data"), exist_ok=True)
+    shutil.copy2(check.MANIFEST, os.path.join(out, "data", "slpm_65967.sha1"))
+    os.makedirs(os.path.join(out, "bin"), exist_ok=True)
+    shutil.copy2(a.recomp, os.path.join(out, "bin", "ps2_recomp" + exe))
+
+    n_deps = 0
+    wanted = {n.strip().lower() + "-src" for n in a.deps_names.split(",") if n.strip()}
+    for d in a.deps:
+        for name in sorted(os.listdir(d)):
+            src = os.path.join(d, name)
+            if name.lower() in wanted and os.path.isdir(src):
+                dst = os.path.join(out, "deps", "fetchcontent", name.lower())
+                if not os.path.exists(dst):
+                    shutil.copytree(src, dst, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+                    n_deps += 1
+    print(f"bundle {out}: {n_own} own files, {n_fork} runtime files, {n_deps} third-party sources")
+
+    if check.main([out]) != 0:
+        sys.exit("the bundle holds game data: not publishing it")
+
+    if a.archive:
+        base = os.path.join(os.path.dirname(out), a.archive)
+        if exe:
+            shutil.make_archive(base, "zip", os.path.dirname(out), os.path.basename(out))
+            print(f"wrote {base}.zip")
+        else:
+            with tarfile.open(base + ".tar.gz", "w:gz") as tar:
+                tar.add(out, arcname=os.path.basename(out))
+            print(f"wrote {base}.tar.gz")
+
+
+if __name__ == "__main__":
+    main()

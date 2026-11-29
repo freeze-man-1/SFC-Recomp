@@ -1,0 +1,140 @@
+# Builds the release bundles for every platform on each push and pull request, and publishes them on a v* tag.
+#
+# A bundle holds no game code or data: the launcher, the recompiler and the sources. The player's own computer makes
+# the game from their disc (tools/setup/build_game.py, started from the launcher). tools/release/check_no_game_data.py
+# runs on both repositories before the build and on each bundle before it is uploaded.
+#
+# The runtime lives in a PS2Recomp fork, checked out at the commit in ps2recomp.ref. Set the repository variable
+# PS2RECOMP_REPOSITORY (Settings > Secrets and variables > Actions > Variables) to "<owner>/<repo>" of that fork.
+name: release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+            exe: ""
+          - os: windows-2022
+            platform: windows-x64
+            exe: ".exe"
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    env:
+      PS2RECOMP_REPOSITORY: ${{ vars.PS2RECOMP_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the PS2Recomp revision
+        id: fork
+        shell: bash
+        run: |
+          if [ -z "$PS2RECOMP_REPOSITORY" ]; then
+            echo "::error::Set the PS2RECOMP_REPOSITORY variable to the PS2Recomp fork (owner/repo)"; exit 1
+          fi
+          echo "ref=$(grep -v '^#' ps2recomp.ref | head -n1 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PS2RECOMP_REPOSITORY }}
+          ref: ${{ steps.fork.outputs.ref }}
+          path: PS2Recomp
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Nothing of the game in the sources
+        run: python tools/release/check_no_game_data.py --git . PS2Recomp
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev \
+            libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev libwayland-dev \
+            wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev
+
+      - name: Windows tools
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Windows Ninja
+        if: runner.os == 'Windows'
+        run: choco install ninja -y --no-progress
+
+      - name: Configure PS2Recomp (recompiler and runtime, no game)
+        shell: bash
+        run: |
+          flags=""
+          if [ "$RUNNER_OS" = "Linux" ]; then flags="-DCMAKE_C_FLAGS=-march=x86-64-v3 -DCMAKE_CXX_FLAGS=-march=x86-64-v3"; fi
+          cmake -S PS2Recomp -B build/ps2recomp -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPS2X_BUILD_ANALYZER=OFF -DPS2X_BUILD_TEST=OFF -DPS2X_BUILD_STUDIO=OFF \
+            -DPS2X_HOST_BACKEND=sdl3 -DPS2X_ENABLE_FFMPEG=OFF $flags
+
+      # ps2_runtime is everything of the game program except the code made from the game: building it here shows
+      # the player's build will compile.
+      - name: Build the recompiler and the runtime
+        run: cmake --build build/ps2recomp --target ps2_recomp ps2_runtime --parallel
+
+      - name: Build the launcher
+        shell: bash
+        run: |
+          cmake -S launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DFETCHCONTENT_SOURCE_DIR_SDL3="$PWD/build/ps2recomp/_deps/sdl3-src" \
+            -DFETCHCONTENT_SOURCE_DIR_IMGUI="$PWD/build/ps2recomp/_deps/imgui-src"
+          cmake --build build/launcher --parallel
+
+      - name: Launcher tests
+        run: ctest --test-dir build/launcher --output-on-failure
+
+      - name: Assemble the bundle
+        shell: bash
+        run: |
+          name="sfc-recomp-${{ matrix.platform }}"
+          python tools/release/make_bundle.py --out "dist/$name" \
+            --launcher "build/launcher/sfc-launcher${{ matrix.exe }}" \
+            --recomp "build/ps2recomp/ps2xRecomp/ps2_recomp${{ matrix.exe }}" \
+            --deps build/ps2recomp/_deps --archive "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sfc-recomp-${{ matrix.platform }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          body: |
+            The launcher, the recompiler and the sources to build the game. Nothing of the game is included:
+            you need your own copy of Spectral Force Chronicle (Japan, SLPM-65967). Start sfc-launcher, choose
+            your disc image, then Build and Play. See docs/release.md.

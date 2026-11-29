@@ -1,0 +1,6 @@
+address	name	args	ret	rt	wrote	original
+1dc270	libc_memset	a0:int64_t,a1:int,a2:int64_t	v0	int64_t	v0,v1,a2,a3,t0,t1,t2	libc_memset_0x1dc270
+1dc0c8	libc_memcpy	a0:int64_t,a1:int,a2:int64_t	v0	int64_t	v0,v1,a0,a1,a2,a3,t0	libc_memcpy_0x1dc0c8
+1dc744	libc_strcpy	a0:int64_t,a1:int	v0	int64_t	v0,v1,a0,a1,a2,a3,t0,t1,t2	libc_strcpy_0x1dc744
+1dc85c	libc_strlen	a0:int	v0	int	v0,v1,a0,a1,a2,a3,t0,t1	libc_strlen_0x1dc85c
+1dc5f8	libc_strcmp	a0:int,a1:int	v0	int	v0,v1,a0,a1,a2,a3,t0,t1,t2	libc_strcmp_0x1dc5f8
