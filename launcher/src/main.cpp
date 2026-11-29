@@ -571,6 +571,8 @@ namespace
 
         ImGui::TextUnformatted(kTitle);
         note("You need your own copy of the game: Spectral Force Chronicle, Japanese PS2 release SLPM-65967.");
+        note("An unofficial fan project, not affiliated with or endorsed by Idea Factory. Spectral Force is their "
+             "trademark, named only to say which game this works with.");
         if (!app.manifestError.empty())
         {
             ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", app.manifestError.c_str());

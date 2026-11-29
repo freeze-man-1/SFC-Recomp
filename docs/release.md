@@ -1,5 +1,7 @@
 # Release: playing, building, publishing
 
+> sfc-recomp is an unofficial, fan-made project. It is not affiliated with, endorsed by or sponsored by Idea Factory. Spectral Force and Spectral Force Chronicle are trademarks of their owner and are used here only to say which game this works with.
+
 The release has no game code or data in it. It contains the launcher, the recompiler and the source code. The game is
 built on the player's own computer from the player's own disc.
 
