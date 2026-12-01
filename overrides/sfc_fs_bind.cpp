@@ -197,6 +197,93 @@ namespace
         return dir / code / "build";
     }
 
+    // Battle banner layout for a translation (lang/<code>/build/LAYOUT.INI, made by tools/lang/build.py; see
+    // tools/lang/codepatch.py). The banner widget is built once per battle (ShowBattleBanner, 0x193CE0) for BATTLE
+    // START, with its two halves at x = -86 / +86 from the centre: sprites +0xEC/+0xF0 at (-86, 0) / (86, 0) in
+    // their container, sprites +0xF4/+0xF8 at (320-86, 224) / (320+86, 224) on screen. BATTLE / START (184 and
+    // 157 px wide) meet there. When the battle ends, BattleBanner_SetMode (0x194270; a1 = 1 win, 2 lose) swaps in
+    // the 72 x 70 halves of 勝利 / 敗北 and resizes the sprites, which re-applies each one's stored position
+    // (sprite+0x18 x, +0x1C y) but never moves it, so a translated "YOU" "WIN" stands 100 px apart.
+    // banner_half_offset = N stores x = -N / +N (and 320 -N / +N) for modes 1 and 2 before the original resizes
+    // them. The console image gets the same change as an ELF patch (codepatch.elf_patches, tools/make_en_iso.py).
+    constexpr uint32_t kBattleBannerSetMode = 0x00194270u;
+    PS2Runtime::RecompiledFunction g_battleBannerSetModeOriginal = nullptr;
+    float g_bannerHalfOffset = 0.0f;
+
+    void battleBannerSetMode(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t banner = GPR_U32(ctx, 4);
+        const uint32_t mode = GPR_U32(ctx, 5);
+        if (banner && (mode == 1u || mode == 2u))
+        {
+            const float xs[4] = {-g_bannerHalfOffset, g_bannerHalfOffset, 320.0f - g_bannerHalfOffset,
+                                 320.0f + g_bannerHalfOffset};
+            for (uint32_t i = 0; i < 4; ++i)
+            {
+                const uint32_t sprite = READ32(banner + 0xECu + 4u * i);
+                uint32_t bits;
+                std::memcpy(&bits, &xs[i], 4);
+                if (sprite)
+                    WRITE32(sprite + 0x18u, bits);
+            }
+        }
+        g_battleBannerSetModeOriginal(rdram, ctx, runtime);
+    }
+
+    // Tower floor list (Main menu > Tower): each range is labelled with swprintf(UTF-16 "%s-%s%c" at 0x3E71D8,
+    // ..., 0x968E), the 階 being an immediate in the code (0x199C6C), so no text file can translate it.
+    // floor_suffix = C turns the "%c" (0x3E71E2) into C plus the terminator: "011-020F". It is data in guest RAM,
+    // so it is written at start and again after each state load (a state holds RAM from before).
+    constexpr uint32_t kFloorFormatC = 0x003E71E2u;
+    constexpr uint32_t kFloorFormatCOriginal = 0x00630025u; // UTF-16 "%c"
+    uint32_t g_floorFormatC = 0u;                            // UTF-16 C, NUL; 0 = leave the game's
+    uint8_t *g_layoutRdram = nullptr;
+
+    void applyLayoutData()
+    {
+        if (!g_floorFormatC || !g_layoutRdram)
+            return;
+        uint8_t *p = g_layoutRdram + kFloorFormatC;
+        uint32_t now;
+        std::memcpy(&now, p, 4);
+        if (now == kFloorFormatCOriginal)
+            std::memcpy(p, &g_floorFormatC, 4);
+    }
+
+    void useLayout(PS2Runtime &runtime, const std::filesystem::path &pack)
+    {
+        std::ifstream ini(pack / "LAYOUT.INI");
+        for (std::string line; ini && std::getline(ini, line);)
+        {
+            line = trim(line.substr(0, line.find('#')));
+            const auto eq = line.find('=');
+            if (eq == std::string::npos)
+                continue;
+            const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
+            if (key == "banner_half_offset")
+                g_bannerHalfOffset = std::strtof(value.c_str(), nullptr);
+            else if (key == "floor_suffix" && value.size() == 1 && value[0] > 0x20 && value[0] < 0x7F)
+                g_floorFormatC = static_cast<uint8_t>(value[0]);
+        }
+        if (g_floorFormatC)
+        {
+            g_layoutRdram = runtime.memory().getRDRAM();
+            applyLayoutData();
+            std::cerr << "[sfc-fs] tower floor list suffix " << static_cast<char>(g_floorFormatC) << " (LAYOUT.INI)"
+                      << std::endl;
+        }
+        if (g_bannerHalfOffset <= 0.0f)
+            return;
+        g_battleBannerSetModeOriginal = runtime.lookupFunction(kBattleBannerSetMode);
+        if (!g_battleBannerSetModeOriginal || !runtime.replaceFunction(kBattleBannerSetMode, &battleBannerSetMode))
+        {
+            std::cerr << "[sfc-fs] LAYOUT.INI: battle banner function not found; win/lose banner left as it is"
+                      << std::endl;
+            return;
+        }
+        std::cerr << "[sfc-fs] win/lose banner halves at +-" << g_bannerHalfOffset << " (LAYOUT.INI)" << std::endl;
+    }
+
     // Sharp text at PS2X_GS_SCALE > 1: the renderer swaps the game's character textures for the language's
     // high-resolution glyphs (tools/lang/hdfont.py writes them; PS2X_GS_GLYPHS set by hand wins).
     void useHdGlyphs(const std::filesystem::path &pack)
@@ -233,6 +320,7 @@ void registerSfcFs(PS2Runtime &runtime)
         {
             disc = sfc::fs::Disc::layered(pack, std::move(disc));
             std::cerr << "[sfc-fs] language " << code << ": files from " << pack.string() << " first" << std::endl;
+            useLayout(runtime, pack);
         }
         else
             std::cerr << "[sfc-fs] language " << code << " has no build at " << pack.string()
@@ -253,6 +341,7 @@ void registerSfcFs(PS2Runtime &runtime)
             if (r.failed() || !g_server->loadState(data))
                 return false;
             g_device = device;
+            applyLayoutData(); // RAM was restored just before: put the language's data changes back
             return true;
         },
     });

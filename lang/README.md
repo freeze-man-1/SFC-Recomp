@@ -1,7 +1,8 @@
 # Translations
 
 The game's text is in gettext catalogs, one folder per language. The Japanese original is the disc as it is.
-Images that contain text (title menu, buttons) are not covered yet.
+Menu words that are pictures (buttons, status labels, battle results) are redrawn from `lang/<code>/images.json`
+(see [Words in pictures](#words-in-pictures)).
 
 ```
 lang/
@@ -126,6 +127,25 @@ ink, so spacing and line breaks do not change. Without the file, or at scale 1, 
 - **Character profiles** are wrapped by the game itself; a newline there starts a new paragraph.
 - Entries marked `fuzzy` or left empty stay Japanese, so a half-done translation still plays.
 - The same Japanese of the same kind (`msgctxt`) appears once; its `#:` lines list everywhere it is used.
+
+## Words in pictures
+
+The main and organize menus, the status screen's labels and element names, and the battle start/result banners are
+drawn from RenderWare textures in `JAPPACK/UI/MAP.STR` (MAP001, MAP005: labels and big buttons; MAP002: menu
+buttons; MAP003: battle start, victory/defeat, win/lose panels, defeat menu). `lang/<code>/images.json` lists,
+for each texture, the boxes to wipe and the words to draw there, with a few text styles (font, size, colours,
+shadow, outline, glow). `build.py` reads the textures from the disc, redraws them and writes `MAP.STR` to the build
+folder; the file itself holds only coordinates and the translation, so it goes into language packs as it is. It
+needs Python's Pillow and numpy (`pip install pillow numpy`); without them those words stay Japanese.
+
+```bash
+python3 tools/lang/images.py en --png /tmp/check
+```
+
+writes each texture before and after, to check the boxes. Words are fitted into their box (squeezed sideways, then
+made smaller), so keep the box where the Japanese was: the game shows only that part of the texture. Fonts are
+found with fontconfig (DejaVu Sans by default) or in the Windows fonts folder; `"fonts"` in the file names others.
+Tools: `rwtex.py` (texture dictionaries), `images.py`.
 
 ## How it works
 

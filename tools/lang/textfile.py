@@ -139,7 +139,9 @@ def rebuild(ext, data, translate):
 def to_game(text, unit):
     """A translation (real newlines, {n} slots, normal spaces) in the form the game reads for that unit."""
     s = text
-    if not (unit.rest and not unit.slots):
+    # Only dialogue keeps ASCII spaces. In a slot field (WARRIOR.WPF) every ASCII space is a slot, also in an entry
+    # whose Japanese has none ("Boost the city's trade" showed as "Boost"), so its spaces become U+00A0 too.
+    if not unit.rest or REST[(unit.ext, unit.key)][1]:
         s = s.replace(' ', ' ')
     for i in range(1, unit.slots + 1):
         s = s.replace('{%d}' % i, ' ')

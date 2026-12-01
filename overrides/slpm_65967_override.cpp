@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <unordered_map>
 #include "ps2_runtime_macros.h"
 
 void registerSfcNative(PS2Runtime &runtime); // sfc_native.cpp
@@ -25,8 +26,13 @@ namespace
     // stacks, IOP host buffers) allocate through guestMalloc from the same SetupHeap base,
     // so the first sceGsResetGraph packet landed on 0x45afa0 and overwrote a game-allocated
     // handler record at 0x45afe0 -> JALR to null at 0x2a74a0 (FUN_002a7470).
-    // Confine runtime allocations to the top 4 MB of the heap instead.
-    constexpr uint32_t kRuntimeHeapReserve = 4u * 1024u * 1024u;
+    // Confine runtime allocations to the top of the heap instead. Keep it small: the game heap runs from
+    // 0x45afa0 to the main stack, as on the console, and needs that room. With a 4 MB reserve the game heap
+    // ended at 0x1b00000; on tower floor 9 a 512 KB texture dictionary (0601110.bmp) then failed to load,
+    // RwTexDictionaryStreamRead returned NULL and LoadTexDictFromMemory (0x10a028) walked a NULL dictionary,
+    // linking junk from RAM address 8 into the current one and hanging the battle. The runtime itself uses
+    // about 2 KB per open movie plus short-lived SIF/GS packets.
+    constexpr uint32_t kRuntimeHeapReserve = 128u * 1024u;
 
     // Contract for anything placed in the guest function table: set ctx->pc = $ra, exactly
     // like the recompiler's generated stub wrappers. dispatchGuestBranch() can take an EE
@@ -316,6 +322,45 @@ namespace
         g_movieSkipOriginal(rdram, ctx, runtime);
     }
 
+    // Widescreen (PS2X_WIDESCREEN=1, runtime gs_widescreen.h): Hor+ 3D. RenderWare's camera sync callback
+    // (0x2ABB88, installed at camera +0x10 by RwCameraCreate 0x2AB278 and called through that pointer whenever the
+    // camera's frame is dirty, which RwCameraSetViewWindow 0x2AB688 makes it) builds the view matrix and frustum from
+    // the view window (+0x68 x, +0x6C y; +0x70/+0x74 their reciprocals). Before it runs, the horizontal view window of
+    // a perspective camera (+0x14 == 1) that renders to a display-sized raster (+0x60, width +0x0C) is made 4/3 wider:
+    // the frustum, culling and the VU1 projection then cover a 16:9 view, squeezed into the 640-pixel frame, and the
+    // window shows that frame at 16:9. RwCameraSetViewWindow itself cannot be wrapped: lifted callers call it directly.
+    // A camera is widened again only when its x no longer holds the value written here (the game set a new window).
+    constexpr uint32_t kCameraSync = 0x002ABB88u;
+    PS2Runtime::RecompiledFunction g_cameraSyncOriginal = nullptr;
+    std::unordered_map<uint32_t, uint32_t> g_widenedCameras; // camera -> view window x bits written here
+    void cameraSyncWide(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t camera = GPR_U32(ctx, 4);
+        const uint32_t raster = camera ? READ32(camera + 0x60u) : 0u;
+        if (camera && raster && READ32(camera + 0x14u) == 1u && READ32(raster + 0x0Cu) >= 512u)
+        {
+            const uint32_t bits = READ32(camera + 0x68u);
+            const auto it = g_widenedCameras.find(camera);
+            if (it == g_widenedCameras.end() || it->second != bits)
+            {
+                float x;
+                std::memcpy(&x, &bits, 4);
+                x *= 4.0f / 3.0f;
+                const float recip = 1.0f / x;
+                uint32_t xBits, recipBits;
+                std::memcpy(&xBits, &x, 4);
+                std::memcpy(&recipBits, &recip, 4);
+                WRITE32(camera + 0x68u, xBits);
+                WRITE32(camera + 0x70u, recipBits);
+                g_widenedCameras[camera] = xBits;
+                if (std::getenv("PS2X_WIDESCREEN_LOG"))
+                    std::fprintf(stderr, "[widescreen] camera %08x view window x %.4f -> %.4f (y %.4f)\n", camera,
+                                 x * 0.75f, x, [&] { float y; const uint32_t b = READ32(camera + 0x6Cu); std::memcpy(&y, &b, 4); return y; }());
+            }
+        }
+        g_cameraSyncOriginal(rdram, ctx, runtime);
+    }
+
     // newlib rand (0x1DED28), run as the game's own code. The analyzer bound it to the runtime's libc stub, which
     // answers with the host's std::rand(): a different sequence, a state outside guest RAM (so save states could not
     // replay a roll) and the game's srand seed ignored. The original is the 32-bit LCG on _impure_ptr->_next
@@ -370,6 +415,15 @@ namespace
             g_movieSkipOriginal = runtime.lookupFunction(kMovieSkipCallback);
             if (g_movieSkipOriginal)
                 runtime.replaceFunction(kMovieSkipCallback, &movieSkipCallback);
+        }
+
+        if (const char *wide = std::getenv("PS2X_WIDESCREEN"); wide && *wide && std::strcmp(wide, "0") != 0)
+        {
+            g_cameraSyncOriginal = runtime.lookupFunction(kCameraSync);
+            if (g_cameraSyncOriginal)
+                runtime.replaceFunction(kCameraSync, &cameraSyncWide);
+            else
+                std::cerr << "[sfc-override] widescreen: camera sync not found" << std::endl;
         }
 
         runtime.replaceFunction(0x00300390u, &gifPkAddGsAD);     // sceGifPkAddGsAD

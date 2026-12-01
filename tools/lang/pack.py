@@ -12,6 +12,8 @@ itself:
     pack.ini        format, game, code, name, version, author, entries
     entries.jsonl   one JSON object a line: {"d": domain, "c": field kind, "r": place, "h": hash, "t": translation}
     README.txt      optional, the translator's own notes (copied from lang/<code>/README.txt)
+    images.json     optional, the menu words redrawn in pictures (lang/<code>/images.json, see images.py): only
+                    coordinates and the translation
 
 `install` reads the Japanese from the player's own disc, puts each translation where its place and hash match,
 writes lang/<code>/*.po and runs build.py, which makes the game files under lang/<code>/build/. A pack made for
@@ -90,6 +92,14 @@ def export(a):
                                               else 'contains Japanese characters'))
                 continue
             entries.append({'d': domain, 'c': e.ctxt, 'r': e.refs[0], 'h': source_hash(e.msgid), 't': e.msgstr})
+    images = None
+    path = os.path.join(lang_dir, 'images.json')
+    if os.path.exists(path):
+        images = open(path, encoding='utf-8').read()
+        for t in json.loads(images).get('textures', []):
+            for e in t.get('edits', []):
+                if JAPANESE.search(e.get('text', '')):
+                    refused.append('images.json %s: %s contains Japanese characters' % (t.get('file'), e['box']))
     for r in refused:
         print('refused:', r)
     if refused:
@@ -110,13 +120,15 @@ def export(a):
         readme = os.path.join(lang_dir, 'README.txt')
         if os.path.exists(readme):
             z.write(readme, 'README.txt')
+        if images:
+            z.writestr('images.json', images)
     print('%s: %d entries, %d bytes' % (out, len(entries), os.path.getsize(out)))
 
 
 # ------------------------------------------------------------------------------------------------ install
 
 def open_pack(src):
-    """(pack.ini dict, [entry], README text or None) from a file or an https URL."""
+    """(pack.ini dict, [entry], README text or None, images.json text or None) from a file or an https URL."""
     if re.match(r'^[a-z]+://', src):
         if not src.startswith('https://'):
             fail('only https:// addresses are downloaded')
@@ -141,8 +153,13 @@ def open_pack(src):
             ini = read_ini(z.read('pack.ini').decode('utf-8'))
             entries = [json.loads(line) for line in z.read('entries.jsonl').decode('utf-8').splitlines() if line]
             readme = z.read('README.txt').decode('utf-8', 'replace') if 'README.txt' in names else None
+            images = z.read('images.json').decode('utf-8') if 'images.json' in names else None
+            if images is not None:
+                json.loads(images)
     except zipfile.BadZipFile:
         fail('not a language pack (not a zip file)')
+    except ValueError:
+        fail('the pack has a broken images.json')
     finally:
         f.close()
     try:
@@ -160,7 +177,7 @@ def open_pack(src):
         if not isinstance(e, dict) or not all(isinstance(e.get(k), str) for k in 'dcrht') \
                 or e['d'] not in catalog.DOMAINS:
             fail('the pack has a broken entry')
-    return ini, entries, readme
+    return ini, entries, readme, images
 
 
 def describe(info, code):
@@ -173,7 +190,7 @@ def describe(info, code):
 
 
 def install(a):
-    ini, entries, readme = open_pack(a.pack)
+    ini, entries, readme, images = open_pack(a.pack)
     code, name = ini['code'], ini.get('name') or ini['code']
     lang_dir = os.path.join(a.lang, code)
     if os.path.isdir(lang_dir):
@@ -227,6 +244,12 @@ def install(a):
     if readme is not None:
         with open(os.path.join(lang_dir, 'README.txt'), 'w', encoding='utf-8', newline='\n') as f:
             f.write(readme)
+    path = os.path.join(lang_dir, 'images.json')
+    if images is not None:
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(images)
+    elif os.path.exists(path):
+        os.remove(path)
 
     print('@@step Building the game files', flush=True)
     build = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build.py')
@@ -237,7 +260,7 @@ def install(a):
 
 
 def info(a):
-    ini, entries, readme = open_pack(a.pack)
+    ini, entries, readme, _ = open_pack(a.pack)
     for k, v in ini.items():
         print('%s = %s' % (k, v))
     print('entries in file = %d' % len(entries))

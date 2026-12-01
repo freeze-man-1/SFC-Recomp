@@ -24,6 +24,8 @@ import strpack  # noqa: E402
 import textfile  # noqa: E402
 import xbf  # noqa: E402
 import hdfont  # noqa: E402
+import images  # noqa: E402
+import codepatch  # noqa: E402
 
 NBSP = 0x00a0
 
@@ -118,6 +120,19 @@ def main():
         total += n
         print('%-10s %5d / %5d translated' % (domain, len(seen), n))
 
+    # Menu words drawn into textures (lang/<code>/images.json); see images.py.
+    try:
+        spec = images.load(lang_dir)
+        if spec:
+            done_archives = {arc for arc, _ in outputs}
+            for archive, pack in images.build(spec, pack_dir).items():
+                if archive in done_archives:
+                    problems.append('images.json: %s also holds text; its pictures are not redrawn' % archive)
+                else:
+                    outputs.append((archive, pack))
+    except ImportError:
+        print('menu pictures stay Japanese: Python has no Pillow and numpy (pip install pillow numpy)')
+
     problems = list(dict.fromkeys(problems))
     for p in problems:
         print('problem:', p)
@@ -133,6 +148,10 @@ def main():
     if outputs:
         if NBSP not in font.glyphs:
             font.add_alias(NBSP, ' ')
+        # The battle goals list defeated units as name + 、 + space (WinConditions_Build 0x193078 writes U+3001 as
+        # an immediate, 0x1931D4), so a translation that has no 、 of its own draws it as a comma: "Ryuhain, Chicol".
+        if not any('、' in t for d in trans.values() for t in d.values()):
+            font.add_alias(0x3001, ',')
         path = os.path.join(out_dir, 'RESOURCE', 'FONT', 'JAPFONT.XBF')
         os.makedirs(os.path.dirname(path), exist_ok=True)
         xbf.write(path, font)
@@ -148,6 +167,11 @@ def main():
             print('no high-resolution glyphs: Python has no Pillow (pip install pillow)')
             if os.path.exists(path):
                 os.remove(path)
+    # Layout changes in the game's code that the pictures need (images.json "layout"; see codepatch.py).
+    spec = images.load(lang_dir) or {}
+    path = codepatch.write(out_dir, spec.get('layout'))
+    if path:
+        written.append(path)
     # Drop archives left from an earlier build that no longer differ from the disc.
     keep = {os.path.normpath(p) for p in written}
     for root, _, names in os.walk(os.path.join(out_dir, 'JAPPACK')):
