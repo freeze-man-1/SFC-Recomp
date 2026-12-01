@@ -71,6 +71,11 @@ def rule_for(domain, ctxt, ident):
             return Line(66, 'YesNoWindow_Render 0x1D2EE8: 70 px buttons')
         if ident == 109:
             return Paras(216, 5, 'TowerScreen_Render 0x1997E0: 226x139 panel, text at 360,229')
+        if 54 <= ident <= 63:
+            return Line(100, 'SkillDetail_Render 0x1C7910: element in a 108 px box, text 6 px in, morale box next to it')
+        if ident in (64, 65):
+            # The Japanese label is exactly 105 px (its full-width colon is half empty); the value covers anything wider.
+            return Line(105, 'SkillDetail_Render 0x1C7910: label 6 px into a 147 px box, value "--" at +105 or a number right-aligned at +143')
         if ident in (79, 80, 81):
             return Line(200, 'LearnedPopup_Render 0x1A7450 (joined, see below)')
     return None

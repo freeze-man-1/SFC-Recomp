@@ -74,6 +74,7 @@ Widths are font pixels; "lines" are screen lines after the game's breaking.
 | item description | items `item description` | `InfoBox_Render` 0x1C6B28: 399x105 box at 121,322, text at 141,354, name centred at 332,291 | 360 px, 3 lines |
 | ability effect | abilities `ability effect` | `AbilityDetail_Render` 0x1C6498: labels (UI words 82-84) at x 163, values at 181, effect at 181,305 | 275 px |
 | skill description | abilities `skill description` | `SkillDetail_Render` 0x1C7848: 271x93 box, 21 px lines | 247 px, 4 lines |
+| element, morale needed / cost | UI words 54-63, 64, 65 | same panel (0x1C7910): element in a 108 px box at +9; each morale label 6 px into a 147 px box at +133, value `--` at label +105 or a number right-aligned at the box end; the value is covered by a wider label | 100 px; 105 px |
 | ability name | abilities `ability name` | `StatusSkillBox_Render` 0x1C3E90: Status > SKILL, 2x2 grid at panel+9+col*115, rows 24 apart, 112x23 bars | 110 px (爆炎の申し子 is 126 in Japanese and overlaps too) |
 | tower hall names | ui `chapter name` 101-111 | 0x199AA8: floor range at x 80, 「name」 at x 215 in 260 px bars; the description panel starts at 355 | 98 px (plus the 21 px brackets) |
 | tower description | UI word 109 | `TowerScreen_Render` 0x1997E0: paragraphs at 360,229 (maxW 5000) in a 226x139 panel | 216 px, 5 lines |
