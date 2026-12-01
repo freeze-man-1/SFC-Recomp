@@ -10,10 +10,12 @@ Sources (all under JAPPACK/):
                  with their levels. Read by ParseCharacterFile (0x146e88).
   AI/AIDESC.STR  CHAR.ADF (names, profiles), SKILL.ADF, ABILITY.ADF (names and effects)
   AI/ITEM.STR    ITEM.IDF (item names), WEAPON.ICF (weapon stats by weapon level: id + level)
-  STAGE/AIL.STR  02CCBB.AIL   a battle's units (chapter CC, battle BB): groups of AITYPE (the unit id; 0 = your party) with each unit's
+  STAGE/STAGESTR.STR, entry STAGE/AIL/02CCBB.AIL: a battle's units (chapter CC, battle BB): groups of AITYPE (the unit id; 0 = your party) with each unit's
                  LV, WEAPONLV, ARMORID, accessories and position. 02099BB is Spectral Tower boss floor BB+1, except
                  00-09: the ten layouts every ordinary floor picks from at random (see the tower note below).
-  STAGE/SAF.STR  02CCBB.SAF   a battle's lighting, win/lose rules and up to six ITEM: rewards
+  STAGE/STAGESTR.STR, entry STAGE/SAF/02CCBB.SAF: a battle's lighting, win/lose rules and up to six ITEM: rewards.
+                 The game loads stages from STAGESTR.STR. STAGE/AIL.STR and STAGE/SAF.STR hold an older copy that
+                 differs in 36 battles (line-ups and loot), so they are not used.
   UI/TEXT.STR    CHAPTERNAME.TXT
 English names come from lang/<code>/*.po when given (the Japanese otherwise). Output goes to stdout; the game's
 data is copyrighted, so keep the JSON out of the repository.
@@ -139,7 +141,8 @@ def main():
     for i, r in sorted(icf('EXPEND.ICF').items()):
         all_items.append(item(i, 'consumable', {'stats': r}))
     # Spirits (SPIRIT.ICF, ids 206-229, dropped by some battles): equipped on a skeleton, they add these stats and
-    # give it their special attacks (SKILLnFX, learned at SKILLnLV). The game names them nowhere we have found yet.
+    # give it their special attacks (SKILLnFX, learned at SKILLnLV). Their names (魔魂<name>, "Soul: <name>") are in
+    # ITEM.IDF under the same ids.
     spirits, cur = {}, None
     for t in tokens(items.get('\\RESOURCE\\ITEM\\SPIRIT.ICF')):
         if t == '{':
@@ -158,7 +161,8 @@ def main():
                 sja = skills.get(sid, ('?', ''))[0]
                 sk.append({'id': sid, 'name': en('skill name', sja), 'learn': int(r.get('SKILL%dLV' % n, '0'))})
         stats = {k: int(v) for k, v in r.items() if re.fullmatch(r'-?\d+', v) and not k.startswith(('SKILL', 'ATKFX'))}
-        all_items.append({'id': i, 'kind': 'spirit', 'name': 'Spirit %d' % i, 'ja': '', 'desc': '', 'stats': stats,
+        all_items.append({'id': i, 'kind': 'spirit', 'name': en('item name', item_names[i][0]) if i in item_names else 'Spirit %d' % i,
+                          'ja': item_names[i][0] if i in item_names else '', 'desc': '', 'stats': stats,
                           'skills': sk})
 
     units = {}
@@ -203,8 +207,20 @@ def main():
         if m:
             chapters[int(m.group(1))] = en('chapter name', m.group(2).strip())
 
+    stages = pack('STAGE/STAGESTR.STR')
+
+    class StageView:  # one kind of stage file (AIL, SAF) inside STAGESTR.STR
+        def __init__(self, kind):
+            self.kind = '\\STAGE\\%s\\' % kind
+
+        def names(self):
+            return [n for n in stages.names() if self.kind in n]
+
+        def get(self, n):
+            return stages.get(n)
+
     battles = []
-    ail = pack('STAGE/AIL.STR')
+    ail = StageView('AIL')
     for n in ail.names():
         sid = n.split('\\')[-1][:-4]
         groups, cur, unit = [], None, None
@@ -246,7 +262,7 @@ def main():
     # Loot: STAGE/SAF.STR <id>.SAF lists up to six ITEM: lines. LoadStage (0x125c80) passes each to 0x125430, which
     # keeps an item id as it is and turns 1-15 into a weighted random pick from that loot class. Ordinary tower
     # floors are rolled by 0x1259d8 instead (one to six drops, classes by floor).
-    saf = pack('STAGE/SAF.STR')
+    saf = StageView('SAF')
     loot = {}
     for n in saf.names():
         ids = [int(t.split(':', 1)[1].strip().strip('\0')) for t in tokens(saf.get(n)) if t.startswith('ITEM:')][:6]
