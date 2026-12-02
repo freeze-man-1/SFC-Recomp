@@ -368,14 +368,22 @@ AIM_TARGET, AIM_OFFSET = BATTLE + 0x694, BATTLE + 0x838  # aimed unit; shape-4 a
 TARGETS, TARGET_COUNT = BATTLE + 0x69c, BATTLE + 0x6c4
 
 
-def skill(g, n, target=None, limit=150):
-    """Cast n's slot-1 skill (Extra, 1 AP + 100 SP): menu item 1, Circle, Circle on the slot, then (shape 4) steer the
-    aim point onto target with the stick until it is the first in the target list, and Circle. False (backed out
-    with Cross) if no target could be had."""
+def skill(g, n, target=None, limit=150, slot=1):
+    """Cast n's special in slot 1-3 (Extra; slot k costs k AP + 100*k SP): menu item 1, Circle, Right to the slot
+    (the submenu cursor is +0x60), Circle, then (shape 4) steer the aim point onto target with the stick until it is
+    the first in the target list, and Circle. False (backed out with Cross) if no target could be had."""
     menu(g, n)
     cursor_to(g, 1)
     press_asap(g, C, k=30, ok=lambda g: g.i32(g.i32(EXTRA_MENU) & 0x1ffffff) and
                g.i32((g.i32(EXTRA_MENU) & 0x1ffffff) + 0x78) == 1)
+    sub = g.i32(EXTRA_MENU) & 0x1ffffff
+    for _ in range(12):
+        if g.i32(sub + 0x60) == slot - 1:
+            break
+        tap(g, R if g.i32(sub + 0x60) < slot - 1 else L)
+        g.step(6)
+    if g.i32(sub + 0x60) != slot - 1:
+        raise RuntimeError(f'{n} Extra cursor stuck at {g.i32(sub + 0x60)}, wanted slot {slot}')
     press_asap(g, C, k=60, ok=lambda g: g.i32(BATTLE + 0x80) == 4)
     t0 = g.tick
     want = U[target] if target else None
