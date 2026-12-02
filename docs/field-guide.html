@@ -635,14 +635,16 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <ul class="tips">
           <li>Ten level 32 demon furies and nothing else. They are bow-class with a wide fan attack and a little dark resistance, so don't bunch your party up where one volley hits several units.</li>
           <li>Win/Lose conditions confirmed in play: defeat all enemies; you lose if all allies retreat.</li>
+          <li>The difficulty steps up here: we lost twice (all allies retreated) before winning on the third attempt. Spoils: about 9,000 funds and 15,600 EXP, plus a Soul Orb, the <b>Platinum Gloves</b> and a second Starfall Pelvis.</li>
+          <li>Equip the new armor straight away. The Mithril Bangle from 10-1 (DEF 160, about +1 to every stat) took Zakifon from DEF 112 to 195 over Gold Gloves, and moved his resistances to fire 0%, dark +40%. The Platinum Gloves (DEF 125) took Chiku from DEF 101 to 152 over a Platinum Bracelet.</li>
         </ul>
       </div>
       <div class="wbattle" id="w-ch11-2">
         <h4>Battle 2</h4>
         <div class="wfill" data-b="ch17-2"></div>
         <ul class="tips">
-          <li>Per stage data, only two of your units take part, and you win by holding out until CT 50 rather than by beating everyone. Eight demon furies come with <b>Ariwes</b> (heals and defends) and <b>Seaglide</b> (charges in). Keep your pair together, back off when they're hurt and let the clock run.</li>
-          <li>Drafted from the stage data; will be updated when the play-through gets here.</li>
+          <li><b>Only Zakifon and Chiku fight</b>, and the game picks them for you; Hiro, Sato and the skeletons sit this one out. Spend the chapter's EXP on those two before you sortie, not on Hiro. We raised Zakifon from 35 to 37 and Chiku from 33 to 35.</li>
+          <li>Win/Lose conditions confirmed in play: hold out until CT 50 or defeat all enemies; you lose if both retreat. Eight demon furies come with <b>Ariwes</b> (heals and defends) and <b>Seaglide</b> (charges in). With only two units, wiping out all ten is a long shot, so keep the pair together, back off when they're hurt and let the clock run.</li>
         </ul>
       </div>
     </article>
@@ -1497,7 +1499,7 @@ const winUnit = m => m && m.win === 1 ? U.get(Math.floor(m.winTarget / 10)) : nu
 function objective(id) {
   const m = MAPS[id]; if (!m) return '';
   const t = winUnit(m);
-  const win = m.win === 0 ? ['敵の全滅', 'Defeat all enemies'] : m.win === 1 && t ? [t.ja + 'の撃破', 'Defeat ' + t.name] : ['CT' + m.winCT + 'を越える', 'Hold out until CT ' + m.winCT];
+  const win = m.win === 0 ? ['敵の全滅', 'Defeat all enemies'] : m.win === 1 && t ? [t.ja + 'の撃破', 'Defeat ' + t.name] : ['CT' + m.winCT + 'を越える、または敵の全滅', 'Hold out until CT ' + m.winCT + ', or defeat all enemies'];
   const lose = m.lose === 2 ? ['CT' + m.loseCT + 'を越える、またはすべての味方の撤退', 'CT passes ' + m.loseCT + ', or all allies retreat'] : ['すべての味方の撤退', 'All allies retreat'];
   return '<div class="obj"><span class="w"><b>WIN</b>' + esc(win[1]) + ' <span class="ja">' + esc(win[0]) + '</span></span>' +
     '<span class="l"><b>LOSE</b>' + esc(lose[1]) + ' <span class="ja">' + esc(lose[0]) + '</span></span></div>';
