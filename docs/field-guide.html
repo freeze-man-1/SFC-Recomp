@@ -73,6 +73,7 @@ ul.plain .lv { font-family: var(--mono); font-size: 12px; color: var(--muted); m
 .foe.boss { border-color: var(--boss); }
 .note { background: var(--accent-soft); border-radius: 8px; padding: 12px 14px; max-width: 80ch; }
 .note p { margin: 0; }
+.note.warn { background: var(--warn-soft); border: 1px solid var(--warn-line); }
 .loot { font-size: 13px; color: var(--muted); }
 .loot .label { margin-right: 4px; }
 section[hidden] { display: none !important; }
@@ -733,6 +734,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
     <article class="chapter" id="w-ch14">
       <header><h3>Chapter 14: Brother's End</h3></header>
       <p class="prose">Another party change, right at the start. Afran, Dip and Keifaruon leave, and as in chapter 12 everything spent on them is refunded: we arrived with about 218,000 funds and 252,000 Unit EXP. Three new officers join: <b>Orochimaru</b> (Shoyo Blade), <b>Shinba</b> (Knuckles, with Haste) and <b>Salty</b> (Fan Bayou Glaive). Level and forge them from the refund as you did for the chapter 12 trio.</p>
+      <div class="note warn"><p><b>Before you press Scenario, buy a Yin Bracelet for each of your four officers</b> (16,000 each: DEF 172 and 90% dark resistance). There's no town between battles 1, 2 and 3. Almost every special the leaders use in battle 2 is dark, and DEF does nothing against specials. We lost battle 2 eight times in a row, even after grinding more levels and better DEF gear; with Yin Bracelets on all four it fell on the first try.</p></div>
       <div class="card">
         <span class="label">Rebuilding the party, again</span>
         <ul class="tips">
@@ -740,6 +742,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
           <li><b>Where the points went:</b> 28 into STR and 12 into VIT for each. At 41 that gave Orochimaru STR 36, VIT 19, 490 HP and 392 ATK before armor; Shinba STR 34, VIT 19, 476 HP, 377 ATK; Salty STR 35, VIT 18, 470 HP, 381 ATK.</li>
           <li><b>What they learn on the way:</b> Orochimaru gets Charge, Last Stand, Godspeed and Overdrive; Shinba gets Charisma, Haste, Grit and the Stone Light special; Salty gets Mind's Eye, Charge and Iron Wall.</li>
           <li><b>Accessories, as the equip screen shows them:</b> Assault Ring ATK +20, Armor Ring DEF +40, Guard Ring DEF +10, Elf Symbol +2 to every stat, Human Symbol +1 to every stat, Life Ring II VIT +5, Power Ring I STR +1, Garuda Scale DEF +5, Rainbow Necklace ATK +5. <b>Don't wear the Warrior Shard or the War Demon Shard</b>: they take 1 and 2 off every stat. Best armor so far: Crystal Bracelet (DEF 165), Platinum Gloves (125), Jade Bracelet (about 106, with 20% lightning and 10% wind and holy (Light) resistance).</li>
+          <li><b>Chapter 14 shop</b> (after clearing Tower floors 31–40): Wyvern Gauntlets 18,000 (DEF 195, ATK +10), Yin Bracelet 16,000 (DEF 172, dark 90%), Yang Bracelet 16,000 (DEF 172, holy 90%), Mithril Bangle 18,000 (DEF 160, +1 every stat, dark 50%), Assault Ring 12,000, Defense Ring 12,000 (DEF +20), Duel Ring 20,000 and Battle Trumpet 3,000. Weapon level 9 to 10 costs 200,000 (+50 ATK).</li>
           <li>Per the game's script, Salty turns against you in chapter 15. If he follows the pattern of the earlier departures, what you spend on him comes back then; we haven't confirmed that yet.</li>
         </ul>
       </div>
@@ -747,7 +750,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <h4>Battle 1</h4>
         <div class="wfill" data-b="ch20-1"></div>
         <ul class="tips">
-          <li>Ten demon furies at level 38–39 and no leader, so you have to beat them all. It took us two tries and 41 turns with the three new officers at 41.</li>
+          <li>Ten demon furies at level 38–39 and no leader, so you have to beat them all. Expect a long grind: our runs took 41 to 50 turns with the three new officers at 41.</li>
           <li>Spoils: about 10,700 funds and 17,900 EXP, two Cure Grass and a <b>Crystal Bracelet</b>.</li>
           <li><b>There's no town between battles 1 and 2.</b> Spend the EXP and equip the Crystal Bracelet from the pre-battle Organize menu. We raised Orochimaru to 44 and Shinba to 43, and the bracelet took Shinba's DEF from 166 to 227.</li>
         </ul>
@@ -757,17 +760,20 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <div class="wfill" data-b="ch20-2"></div>
         <ul class="tips">
           <li><b>You must defeat all five leaders</b> (confirmed on the Win/Lose screen): Jadow, Byard (Woke), Rudora, Golbelius and Zarak. Rushing one of them won't end it. Only the five furies can be left standing.</li>
+          <li><b>Wear dark resistance.</b> Byard (Woke) hits about 200 twice a turn and has a roughly 300-damage blast that catches three units; Rudora's blast does about the same, and Zarak lands 150–200 a hit. Nearly all of it is dark: Demon Curse, Demon Illusion, Other Gate, Hell's Gene, D.P. Muscle, Black Spirit and G. Strom. Only Golbelius differs (Meteor Storm is holy, Demon Blast is fire). Specials ignore DEF and are reduced only by INT and resistance, so Yin Bracelets (dark 90%) turn this from hopeless to comfortable.</li>
           <li>Zarak heals (Hell's Gene) and acts quickly (Haste), and he and Rudora both raise their side's morale every turn (Charisma), so take those two first. Golbelius hits hard from range but takes 30% less damage (Iron Wall). Byard (Woke) is a fast caster with an 85-unit reach who takes half damage once his morale drops to 80 or below (Last Ditch), so finish him while his morale is high.</li>
+          <li>Without dark resistance we lost eight times, with the party gone by turn 17–23 even at Hiro 51 and the others 47–49. With Yin Bracelets on all four, and Battle Trumpets, we won on the first try in 28 turns.</li>
+          <li>Spoils: about 11,500 funds and 19,200 EXP, plus a Cure Grass, Emerald Gloves and a Max HP Up.</li>
         </ul>
       </div>
       <div class="wbattle" id="w-ch14-3">
         <h4>Battle 3</h4>
         <div class="wfill" data-b="ch20-3"></div>
         <ul class="tips">
-          <li>Per stage data, the target is <b>True Jadow</b>, level 48: 30% resistance to every element, 90% to dark, Iron Wall and Overdrive. On this route you meet him here instead of at the end of chapter 10. Use full level III normal attacks.</li>
+          <li>The target is <b>True Jadow</b> (confirmed on the Win/Lose screen), level 48 with about 600 HP: 30% resistance to every element, 90% to dark, Iron Wall and Overdrive. On this route you meet him here instead of at the end of chapter 10. Use full level III normal attacks, and keep the Yin Bracelets on against his dark special. Two archers, a mage, a priest and five furies, all level 40, escort him.</li>
         </ul>
       </div>
-      <p class="hint">Chapter 14 battles are drafted from the stage data and will be updated as the play-through reaches them.</p>
+      <p class="hint">Battle 3's result will be added when the play-through finishes it.</p>
     </article>
   </section>
 
@@ -877,7 +883,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <li>A unit's specials sit in numbered slots in the order learned. <b>Slot k costs k AP and 100 × k SP</b>: slot 1 is 1 AP and 100 SP, slot 3 is 3 AP and 300 SP (the SP cap).</li>
         <li>Each special also needs your side's <b>morale</b> at or above a minimum. The special's panel shows it as 必要士気 ("Needs").</li>
         <li><b>SP</b> comes from fighting. Hitting an enemy gives the attacker 100 × damage ÷ the target's max HP, and the unit that was hit gets twice that. The Charge command also converts AP to SP.</li>
-        <li>Specials <b>always hit</b> and never crit. Physical specials use power × (level + 99)% + weapon × 1.3 + STR against defense. Elemental specials use power × (level + 99)% + weapon magic + INT against the target's INT, then the element resistance.</li>
+        <li>Specials <b>always hit</b> and never crit. Physical specials use power × (level + 99)% + weapon × 1.3 + STR against defense. Elemental specials use power × (level + 99)% + weapon magic + INT against the target's INT, then the element resistance. Your DEF plays no part, so armor DEF won't save you from specials: INT and resistances will.</li>
         <li>Charging a special to level II or III adds 5 or 10 to its power.</li>
         <li>Healing specials restore a percentage of the target's max HP that grows with the caster's INT.</li>
       </ul>
