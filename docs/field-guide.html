@@ -1499,7 +1499,7 @@ const winUnit = m => m && m.win === 1 ? U.get(Math.floor(m.winTarget / 10)) : nu
 function objective(id) {
   const m = MAPS[id]; if (!m) return '';
   const t = winUnit(m);
-  const win = m.win === 0 ? ['敵の全滅', 'Defeat all enemies'] : m.win === 1 && t ? [t.ja + 'の撃破', 'Defeat ' + t.name] : ['CT' + m.winCT + 'を越える、または敵の全滅', 'Hold out until CT ' + m.winCT + ', or defeat all enemies'];
+  const win = m.win === 0 ? ['敵の全滅', 'Defeat all enemies'] : m.win === 1 && t ? [t.ja + 'の撃破', 'Defeat ' + t.name] : ['CT' + m.winCT + 'を越える', 'Hold out until CT ' + m.winCT + ', or defeat all enemies'];
   const lose = m.lose === 2 ? ['CT' + m.loseCT + 'を越える、またはすべての味方の撤退', 'CT passes ' + m.loseCT + ', or all allies retreat'] : ['すべての味方の撤退', 'All allies retreat'];
   return '<div class="obj"><span class="w"><b>WIN</b>' + esc(win[1]) + ' <span class="ja">' + esc(win[0]) + '</span></span>' +
     '<span class="l"><b>LOSE</b>' + esc(lose[1]) + ' <span class="ja">' + esc(lose[0]) + '</span></span></div>';
