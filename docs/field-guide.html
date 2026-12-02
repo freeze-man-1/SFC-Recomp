@@ -262,7 +262,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
   <!-- ===== Walkthrough tab: one <article class="chapter" id="w-chN"> per chapter; each battle is a .wbattle block whose
        .wfill div the script fills with the objective, enemy line-up, map and loot. ===== -->
   <section id="walk" role="tabpanel" aria-labelledby="tab-walk" hidden style="gap:22px">
-    <div class="note"><p><b>Route:</b> Neugard ("Return to Neugard" at the end of chapter 10). Chapters 1–10 are the same on both routes. This walkthrough follows a full play-through and grows as it goes; it currently covers <b>chapters 1–9</b>, with chapter 10 in progress. Hover any enemy for its stats at the level it appears at, and click it for its full sheet. Open <b>Battle map</b> under a battle to see where everyone starts.</p></div>
+    <div class="note"><p><b>Route:</b> Neugard ("Return to Neugard" at the end of chapter 10). Chapters 1–10 are the same on both routes. This walkthrough follows a full play-through and grows as it goes; it currently covers <b>chapters 1–10</b>, with chapter 11 in progress. On this route the game numbers the chapters after 10 as 11, 12 and so on. Hover any enemy for its stats at the level it appears at, and click it for its full sheet. Open <b>Battle map</b> under a battle to see where everyone starts.</p></div>
 
     <div class="card">
       <span class="label">Party levels as played, by chapter</span>
@@ -280,6 +280,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
             <tr><td class="l">8 Face to Face…</td><td class="num">Lv 25</td><td class="num">28–34</td><td class="l">28+</td></tr>
             <tr><td class="l">9 Soul Beyond</td><td class="num">Lv 31</td><td class="num">30–36</td><td class="l">30+</td></tr>
             <tr><td class="l">10 Ripples of Hate</td><td class="num">Lv 37</td><td class="num">33–37</td><td class="l">34+</td></tr>
+            <tr><td class="l">11 Parting</td><td class="num">Lv 35</td><td class="num">33–39</td><td class="l">35+</td></tr>
           </tbody>
         </table>
       </div>
@@ -577,7 +578,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
     <!-- Chapter 10 -->
     <article class="chapter" id="w-ch10">
       <header><h3>Chapter 10: Ripples of Hate</h3><span class="ja">憎しみの波紋</span></header>
-      <p class="prose">The last chapter shared by both routes, and the longest: four battles, ending with the choice that sets your route. Human armies come first, then Jadow's demons.</p>
+      <p class="prose">The last chapter shared by both routes. Three battles on the Neugard route, then the choice that sets your route; finishing off Jadow adds a fourth. Human armies come first, then Jadow's demons.</p>
       <p class="prose">In town we forged Hiro's Gate of Heaven from level 7 to 8 (13,000; ATK 128 → 160). Level 9 costs 18,000 more (ATK 200, MAG 30). Sato learns <b>Godspeed</b> at level 33. It cuts his wait by 20%, from about 377 to 304 in our game, so he acts noticeably more often. Party at the start: Hiro 37, Sato 33.</p>
       <div class="wbattle" id="w-ch10-1">
         <h4>Battle 1</h4>
@@ -606,20 +607,44 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
           <li>The target is <b>Jadow</b> (confirmed on the Win/Lose screen). He attacks from 55 units, takes 30% less damage (Iron Wall), resists every element by 20% and dark by 50%. Normal attacks from your heavy hitters are the way through.</li>
           <li>Nine demon soldiers screen him. Pull a few back to your line, then push to Jadow.</li>
           <li>Our party went in at Hiro 38, Zakifon and Sato 34, Chiku 32, with the skeletons at 21–22.</li>
-          <li>Drops the <b>Starfall Pelvis</b> skeleton bone.</li>
+          <li>Won on the first attempt: about 8,400 funds and 14,200 EXP, plus the <b>Starfall Pelvis</b> skeleton bone, two Wraith's Screams and an SPD Up.</li>
         </ul>
       </div>
-      <div class="wbattle" id="w-ch10-4">
-        <h4>Battle 4</h4>
+      <div class="wnext"><span class="label">Route choice, right after battle 3</span>
+        <div class="wchoice"><span class="ja">ジャドウに止めを刺す ／ ネウガードへ帰還する</span><span><b>Finish off Jadow</b> (Stop Jadow route) or <b>Return to Neugard</b> (Neugard route). This guide follows <b>Return to Neugard</b>, which ends the chapter with no further battle.</span></div>
+      </div>
+      <div class="wbattle branch" id="w-ch10-4">
+        <h4>Battle 4 <span class="small" style="font-weight:400">(Finish off Jadow only)</span></h4>
         <div class="wfill" data-b="ch10-4"></div>
         <ul class="tips">
-          <li>Per stage data, the target is <b>True Jadow</b>: tougher still, with 30% resistance to every element, 90% to dark, Iron Wall and Overdrive. Use full level III normal attacks with morale as high as you can push it.</li>
+          <li>You fight this only if you choose to finish off Jadow. Per stage data, the target is <b>True Jadow</b>: tougher still, with 30% resistance to every element, 90% to dark, Iron Wall and Overdrive. Use full level III normal attacks with morale as high as you can push it. Not yet played in this guide.</li>
         </ul>
       </div>
-      <div class="wnext"><span class="label">Route choice</span>
-        <div class="wchoice"><span class="ja">ジャドウに止めを刺す ／ ネウガードへ帰還する</span><span><b>Finish off Jadow</b> (Stop Jadow route, chapters 11–15) or <b>Return to Neugard</b> (Neugard route, chapters 17–22). This guide follows <b>Return to Neugard</b>.</span></div>
+      <div class="wnext"><span class="label">Between chapters</span>
+        <p><b>Proposals offered</b> (with about 19,600 funds): Mock Battle (1,000), training for Zakifon's luck (1,000) and training for everyone's VIT (10,000). We took <b>Mock Battle</b> (+5,000 EXP).</p>
       </div>
-      <p class="hint">Chapter 10 battles 2–4 are drafted from the stage data and will be updated as the play-through reaches them.</p>
+    </article>
+    <!-- Chapter 11 (Neugard route) -->
+    <article class="chapter" id="w-ch11">
+      <header><h3>Chapter 11: Parting</h3></header>
+      <p class="prose">The first chapter of the Neugard route. Pressing <b>Scenario</b> here goes straight to the pre-battle menu, so do your shopping, forging and levelling first. The status screens also switch to new character portraits from this chapter.</p>
+      <p class="prose">In town we forged Hiro's Gate of Heaven from level 8 to 9 for 18,000 (ATK 160 → 200, MAG 10 → 30). The next step, level 10, costs 200,000 (ATK 250, MAG 60), so it's out of reach for a while. Party for battle 1: Hiro 39 (ATK 419), Sato and Zakifon 35, Chiku 33, the skeletons 23.</p>
+      <div class="wbattle" id="w-ch11-1">
+        <h4>Battle 1</h4>
+        <div class="wfill" data-b="ch17-1"></div>
+        <ul class="tips">
+          <li>Ten level 32 demon furies and nothing else. They are bow-class with a wide fan attack and a little dark resistance, so don't bunch your party up where one volley hits several units.</li>
+          <li>Win/Lose conditions confirmed in play: defeat all enemies; you lose if all allies retreat.</li>
+        </ul>
+      </div>
+      <div class="wbattle" id="w-ch11-2">
+        <h4>Battle 2</h4>
+        <div class="wfill" data-b="ch17-2"></div>
+        <ul class="tips">
+          <li>Per stage data, only two of your units take part, and you win by holding out until CT 50 rather than by beating everyone. Eight demon furies come with <b>Ariwes</b> (heals and defends) and <b>Seaglide</b> (charges in). Keep your pair together, back off when they're hurt and let the clock run.</li>
+          <li>Drafted from the stage data; will be updated when the play-through gets here.</li>
+        </ul>
+      </div>
     </article>
   </section>
 
@@ -1387,14 +1412,14 @@ function renderBattles() {
   const routes = [
     ['Chapters 1–10', 'The shared story. At the end of chapter 10 you choose to stop Jadow or return to Neugard.', c => c <= 10],
     ['Stop Jadow route: chapters 11–15', 'Ends against Coria. Gives the Prominent soul.', c => c >= 11 && c <= 15],
-    ['Return to Neugard route: chapters 17–22', 'Ends against Mugen. Gives the Ariwes soul.', c => c >= 17],
+    ['Return to Neugard route: chapters 11–16', 'The game numbers these 11–16 again. Ends against Mugen. Gives the Ariwes soul.', c => c >= 17],
     ['Another Dimension (chapter 16)', 'Through the portal above Spectral Tower floor 100: four heroes, then Next.', c => c === 16],
   ];
   const by = {};
   for (const b of D.battles) if (b.chapter) (by[b.chapter] = by[b.chapter] || []).push(b);
   document.getElementById('battles').innerHTML = '<p class="hint">Hover an enemy (or tap it once on a touch screen) for its stats at the levels it appears at; click it for the full sheet. Hover a dropped item for its stats.</p>' +
     routes.map(([t, p, f]) => '<div class="route"><h2>' + t + '</h2><p>' + p + '</p>' +
-    Object.keys(by).map(Number).filter(f).sort((a, b) => a - b).map(c => '<article class="chapter"><header><h3>Chapter ' + c + ': ' + esc(D.chapters[c] || '') + '</h3><span class="id">' + by[c].length + ' battles</span></header>' +
+    Object.keys(by).map(Number).filter(f).sort((a, b) => a - b).map(c => '<article class="chapter"><header><h3>Chapter ' + (c >= 17 ? c - 6 : c) + ': ' + esc(D.chapters[c] || '') + '</h3><span class="id">' + by[c].length + ' battles</span></header>' +
       by[c].map(b => '<div class="battle"><span class="label">Battle ' + b.battle + '</span>' + objective(b.id) + foes(b) + mapDetails(b.id) + '</div>').join('') + '</article>').join('') + '</div>').join('');
   renderTower();
 }
