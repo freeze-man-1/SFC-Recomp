@@ -1517,7 +1517,9 @@ function renderTower() {
   document.getElementById('tavg').addEventListener('input', e => { document.getElementById('tavgn').value = e.target.value; });
   document.getElementById('tavgn').addEventListener('change', e => set(e.target.value));
 }
-function jump(id) { hidePop(); select('units'); document.getElementById('q').value = ''; document.getElementById('kind').value = 'all'; open = id; sheetLv = level; sheetWl = 1;
+// wl: the weapon level the enemy carries in that battle; snapped down to a level the weapon actually has.
+function fitWl(u, wl) { const ls = u && u.weapon ? Object.keys(u.weapon.levels).map(Number).filter(l => l <= (wl || 1)) : []; return ls.length ? Math.max(...ls) : 1; }
+function jump(id, wl) { hidePop(); select('units'); document.getElementById('q').value = ''; document.getElementById('kind').value = 'all'; open = id; sheetLv = level; sheetWl = fitWl(U.get(id), wl);
   renderUnits();
   const tr = document.querySelector('tr.unit[data-id="' + id + '"]'); if (tr) { tr.scrollIntoView({block: 'start'}); tr.focus({preventScroll: true}); } }
 function jumpItem(id) { hidePop(); select('items'); document.getElementById('iq').value = ''; document.getElementById('ikind').value = 'all'; iopen = id; renderItems();
@@ -1529,7 +1531,8 @@ document.addEventListener('click', e => {
     const b = battleById(t.dataset.b), g = b && b.groups[+t.dataset.g];
     const lv = b && b.tower_floor ? [towerLv(b.tower_floor)[1]] : g && (g.members || []).map(m => m[0]).filter(Boolean);
     if (lv && lv.length) setLevelQuiet(Math.max(...lv));
-    jump(+t.dataset.id);
+    const wls = b && b.tower_floor ? bandOf(b.tower_floor).gear.map(x => x[1]) : g ? [g.weapon_lv || 0, ...(g.members || []).map(m => m[1] || 0)] : [];
+    jump(+t.dataset.id, Math.max(1, ...wls));
   } else jumpItem(+t.dataset.item);
 });
 function setLevelQuiet(v) { level = Math.max(1, Math.min(MAXLV, v)); document.getElementById('lv').value = level; document.getElementById('lvn').value = level; }
