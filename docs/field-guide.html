@@ -262,7 +262,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
   <!-- ===== Walkthrough tab: one <article class="chapter" id="w-chN"> per chapter; each battle is a .wbattle block whose
        .wfill div the script fills with the objective, enemy line-up, map and loot. ===== -->
   <section id="walk" role="tabpanel" aria-labelledby="tab-walk" hidden style="gap:22px">
-    <div class="note"><p><b>Route:</b> Neugard ("Return to Neugard" at the end of chapter 10). Chapters 1–10 are the same on both routes. This walkthrough follows a full play-through and grows as it goes; it currently covers <b>chapters 1–12</b>. On this route the game numbers the chapters after 10 as 11, 12 and so on. Hover any enemy for its stats at the level it appears at, and click it for its full sheet. Open <b>Battle map</b> under a battle to see where everyone starts.</p></div>
+    <div class="note"><p><b>Route:</b> Neugard ("Return to Neugard" at the end of chapter 10). Chapters 1–10 are the same on both routes. This walkthrough follows a full play-through and grows as it goes; it currently covers <b>chapters 1–12</b>, with chapter 13 in progress. On this route the game numbers the chapters after 10 as 11, 12 and so on. Hover any enemy for its stats at the level it appears at, and click it for its full sheet. Open <b>Battle map</b> under a battle to see where everyone starts.</p></div>
 
     <div class="card">
       <span class="label">Party levels as played, by chapter</span>
@@ -282,6 +282,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
             <tr><td class="l">10 Ripples of Hate</td><td class="num">Lv 37</td><td class="num">33–37</td><td class="l">34+</td></tr>
             <tr><td class="l">11 Parting</td><td class="num">Lv 35</td><td class="num">33–39</td><td class="l">35+ (Zakifon and Chiku for battle 2)</td></tr>
             <tr><td class="l">12 Mad Warrior</td><td class="num">Lv 38 (Ares)</td><td class="num">35–42</td><td class="l">35+ for the three new officers</td></tr>
+            <tr><td class="l">13 Golbelius</td><td class="num">Lv 65 (Golbelius+)</td><td class="num">40–47</td><td class="l">40+, then as high as you can for battle 2</td></tr>
           </tbody>
         </table>
       </div>
@@ -692,6 +693,36 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <p><b>Proposals offered:</b> Mock Battle (1,000), training for Afran's luck (1,000) and training for Dip's INT (1,000). We took <b>Mock Battle</b> (+5,000 EXP).</p>
       </div>
     </article>
+    <!-- Chapter 13 (Neugard route) -->
+    <article class="chapter" id="w-ch13">
+      <header><h3>Chapter 13: Golbelius</h3></header>
+      <p class="prose">Two battles against Golbelius, and the second is a big jump: he returns as <b>Golbelius+</b> at level 65. Build up before you press on.</p>
+      <div class="card">
+        <span class="label">Getting ready in town</span>
+        <ul class="tips">
+          <li><b>Climb the Spectral Tower.</b> Floors 21–30 (the Demon Hall) are open from here. Clearing them took our pool from about 16,000 to 95,000 EXP and funds from about 1,800 to 47,000. Expect level 31–33 demons: archers, mages, priests, Choppers, Werewolves and Mandragoras. Floor 30 ends the hall and sends you back to town.</li>
+          <li><b>Sell the gems.</b> They're worth far more as cash than anything else in the bag: a Ruby sells for 5,000. With eight Rubies and the armor below Jade Bracelet sold off, we raised about 88,000.</li>
+          <li><b>Forge.</b> We took the Bastard Sword, the Spear and Dip's Magic all to level 9; level 10 costs over 150,000 each. Party after levelling: Hiro 47 (learns <b>Flame Child</b>), Afran, Dip and Keifaruon 40, skeletons 29–30.</li>
+        </ul>
+      </div>
+      <div class="wbattle" id="w-ch13-1">
+        <h4>Battle 1</h4>
+        <div class="wfill" data-b="ch19-1"></div>
+        <ul class="tips">
+          <li>The target is <b>Golbelius</b> (confirmed on the Win/Lose screen), here in his first form: a level 39 caster with about 390 HP who hits from 55 units with Meteor Storm and Demon Blast and takes 30% less damage (Iron Wall).</li>
+          <li><b>Rush him, as in 12-2.</b> The nine demon furies will grind the party down if you fight them; our first two attempts were wiped that way. Sending everyone at Golbelius from turn 1 won on the third try, after 49 turns.</li>
+          <li>Spoils: about 8,200 funds and 14,100 EXP, plus a Cure Grass, a Clear Herb, a Crystal Bracelet and an Assault Ring.</li>
+        </ul>
+      </div>
+      <div class="wbattle" id="w-ch13-2">
+        <h4>Battle 2</h4>
+        <div class="wfill" data-b="ch19-2"></div>
+        <ul class="tips">
+          <li>Per stage data, <b>Golbelius+</b> fights alone at level 65. Despite the name he's a different unit from battle 1: a dragon with physical attacks reaching 85 units, no weapon, Overdrive (+50% damage once his morale reaches 130) and a slight weakness to holy. His long reach means he can strike from well outside your range, so close the gap quickly, and use holy specials if you have them.</li>
+          <li>Drafted from the stage data; will be updated when the play-through gets here.</li>
+        </ul>
+      </div>
+    </article>
   </section>
 
   <!-- ===== Mechanics tab: one .card per topic, each with an id (m-level, m-damage, ...) for deep links. ===== -->
@@ -741,6 +772,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <li>Each turn starts with <b>7 AP</b>.</li>
         <li><b>Moving.</b> The first 3.3 units of distance are free, then each 10 units costs 1 AP. Only the straight-line distance from where the turn started counts, so walking back gives AP back.</li>
         <li><b>Normal attacks</b> cost 1, 2 or 3 AP for level I, II or III. Hold Circle to charge: release early for I, after about two-thirds of a second for II, after about 1.5 seconds for III.</li>
+        <li><b>Height matters for close-range attacks.</b> A melee attack only reaches an enemy standing at the same height. A unit below a ledge can't hit an enemy on top of it; walk round by the stairs or slope first. Check the raised ground on the battle maps before you plan an approach.</li>
         <li><b>Charge</b>, the fifth battle command, turns all remaining AP into SP at 10 SP per AP and ends the turn, but it delays your next turn a lot (see below).</li>
       </ul>
     </div>
