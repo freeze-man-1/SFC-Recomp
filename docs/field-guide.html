@@ -1233,9 +1233,10 @@ function progression(u, L) {
   }
   return '<div class="prog"><table><thead><tr><th class="l">Lv</th><th>Max HP</th>' + SK.map(k => '<th>' + k + '</th>').join('') + '<th class="l">Learns</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
 }
+const NOWPN = 'No weapon: it fights with its own body, so weapon level has no effect.';
 function sheet(u) {
   const g = growthOf(u), tags = (soulOf.has(u.id) ? '<span class="chip">soul</span>' : '') + (bosses.has(u.id) && named(u) ? '<span class="chip boss">boss</span>' : '');
-  const wl = u.weapon ? '<label class="lvctl">Weapon lv <select class="swl" aria-label="Weapon level">' + Object.keys(u.weapon.levels).map(l => '<option' + (+l === sheetWl ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' : '';
+  const wl = !u.weapon ? '<span class="small">' + NOWPN + '</span>' : '<label class="lvctl">Weapon lv <select class="swl" aria-label="Weapon level">' + Object.keys(u.weapon.levels).map(l => '<option' + (+l === sheetWl ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
   return '<div class="unitsheet" data-id="' + u.id + '">' +
     '<div class="sheethead"><h3>' + esc(u.name) + '</h3>' + tags + '<span class="ja">' + esc(u.ja) + ' · class ' + esc(clsOf(u)) + ' · No. ' + u.id + '</span>' +
     '<label class="lvctl">Level <input class="slv" type="range" min="1" max="' + MAXLV + '" value="' + sheetLv + '" aria-label="Sheet level"><output class="lvbig">' + sheetLv + '</output></label>' + wl + '</div>' +
@@ -1402,7 +1403,7 @@ function foeCard(b, gi) {
   const weak = RES.filter(r => u.resist[r] < 0).map(r => r + ' ' + u.resist[r] + '%'), strong = RES.filter(r => u.resist[r] > 0).map(r => r + ' +' + u.resist[r] + '%');
   return head + (g.pct ? '<span class="sub">' + g.pct + '% of the ' + T.random_slots + ' enemies on an ordinary floor</span>' : '') + '<span class="sub">Lv ' + rng(lo, hi) + (tf ? ' (with your party at average level ' + towerAvg + ')' : '') + ' · class ' + esc(clsOf(u)) + ' · ' + (ATK[u.attack.type] || '') + ', reach ' + u.attack.range + ' · WT ' + u.stats.WT + '</span>' +
     '<div class="grid"><span><b>HP</b>' + rng(ha.min, hz.max) + '</span>' + SK.map(k => '<span><b>' + k + '</b>' + rng(a[k].min, z[k].max) + '</span>').join('') + '</div>' +
-    (u.weapon ? '<span class="sub">' + esc(u.weapon.name) + ' lv ' + wl + (w ? ': attack ' + (w.ATK || 0) + (w.MAG ? ', magic ' + w.MAG : '') : '') + '</span>' : '') +
+    (u.weapon ? '<span class="sub">' + esc(u.weapon.name) + ' lv ' + wl + (w ? ': attack ' + (w.ATK || 0) + (w.MAG ? ', magic ' + w.MAG : '') : '') + '</span>' : '<span class="sub">' + NOWPN + '</span>') +
     (tf ? '<span class="sub">Gear: ' + esc(bandOf(tf).gear.map(gearText).join('; ')) + '</span>' : '') +
     (gear.length && !tf ? '<span class="sub">' + 'Gear: ' + esc(gear.join(', ')) + '</span>' : '') +
     (u.skills.length ? '<span class="sub">Specials: ' + esc(u.skills.map(s => s.name).join(', ')) + '</span>' : '') +
@@ -1451,7 +1452,7 @@ function foes(b) {
     const lv = tl ? 'Lv ' + rng(tl[0], tl[1]) : g.lv_min === g.lv_max ? 'Lv ' + g.lv_min : 'Lv ' + g.lv_min + '–' + g.lv_max;
     const boss = g.count === 1 && U.has(g.unit) && named(U.get(g.unit));
     return '<button class="foe' + (boss ? ' boss' : '') + '" data-id="' + g.unit + '" data-b="' + esc(b.id) + '" data-g="' + gi + '">' + (U.has(g.unit) ? clsIcon(clsOf(U.get(g.unit)), true) : '') + '<b>' + esc(g.name) + '</b>' + (g.count > 1 ? ' ×' + g.count : '') +
-      (g.lv_max ? ' <span class="lvl">' + lv + (g.weapon_lv > 1 && !tl ? ', wpn ' + g.weapon_lv : '') + '</span>' : '') + '</button>';
+      (g.lv_max ? ' <span class="lvl">' + lv + (tl ? '' : U.has(g.unit) && !U.get(g.unit).weapon ? ', no weapon' : g.weapon_lv > 1 ? ', wpn ' + g.weapon_lv : '') + '</span>' : '') + '</button>';
   }).join('') + '</div>' + lootHtml(b);
 }
 function renderBattles() {
@@ -1485,6 +1486,10 @@ const towerPools = new Map(T.bands.map((t, i) => {
 }));
 const battleById = id => D.battles.find(x => x.id === id) || towerPools.get(id);
 const floorRuns = fs => { const out = []; for (const f of fs) { const r = out[out.length - 1]; if (r && r[1] === f - 1) r[1] = f; else out.push([f, f]); } return out.map(r => r[0] === r[1] ? '' + r[0] : r[0] + '–' + r[1]).join(', '); };
+function gearHtml(g) {
+  const items = g.slice(2).filter(Boolean).map(x => I.has(x) ? '<button class="lootitem" data-item="' + x + '">' + esc(I.get(x).name) + '</button>' : 'unknown item');
+  return g[0] + '%: weapon level ' + g[1] + (items.length ? ', ' + items.join(', ') : '');
+}
 function gearText(g) {
   const names = g.slice(2).filter(Boolean).map(x => (I.get(x) || {name: 'unknown item'}).name);
   return g[0] + '%: weapon level ' + g[1] + (names.length ? ', ' + names.join(', ') : '');
@@ -1503,7 +1508,7 @@ function renderTower() {
       '<div class="foes">' + pool.groups.map((g, gi) => '<button class="foe" data-id="' + g.unit + '" data-b="' + pool.id + '" data-g="' + gi + '"><b>' + esc(g.name) + '</b> <span class="lvl">' + g.pct + '%</span></button>').join('') + '</div>' +
       '<div class="loot"><span class="label">Loot</span> 1–6 random items, weighted by floor</div></div>' +
       [...boss.keys()].filter(f => f >= a && f <= z).sort((x, y) => x - y).map(f => '<div class="battle"><span class="label">Floor ' + f + ': boss floor</span>' + foes(boss.get(f)) + '</div>').join('') +
-      '<p class="hint">Enemy gear on every floor here: ' + esc(t.gear.map(gearText).join('; ')) + '.</p></article>';
+      '<p class="hint">Enemy gear on every floor here: ' + t.gear.map(gearHtml).join('; ') + '.</p></article>';
   }).join('');
   document.getElementById('tower').innerHTML = '<div class="note"><p>The tower has 100 floors in ten halls of ten. Floors 1–50 are open on the first play and 51–100 in New Game+. ' +
     'An ordinary floor loads one of ten maps at random. Nine of them hold ' + T.random_slots + ' enemies, each picked at random from the hall\'s list below, with the odds shown. The tenth map (1 time in 10) always holds ' + esc(fixedTxt) + '. Boss floors have fixed line-ups and give the souls.</p>' +
