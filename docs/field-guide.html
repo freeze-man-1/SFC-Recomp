@@ -747,14 +747,17 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <h4>Battle 1</h4>
         <div class="wfill" data-b="ch20-1"></div>
         <ul class="tips">
-          <li>Per stage data, ten demon furies at level 38–39 and no leader, so you have to beat them all.</li>
+          <li>Ten demon furies at level 38–39 and no leader, so you have to beat them all. It took us two tries and 41 turns with the three new officers at 41.</li>
+          <li>Spoils: about 10,700 funds and 17,900 EXP, two Cure Grass and a <b>Crystal Bracelet</b>.</li>
+          <li><b>There's no town between battles 1 and 2.</b> Spend the EXP and equip the Crystal Bracelet from the pre-battle Organize menu. We raised Orochimaru to 44 and Shinba to 43, and the bracelet took Shinba's DEF from 166 to 227.</li>
         </ul>
       </div>
       <div class="wbattle" id="w-ch14-2">
         <h4>Battle 2</h4>
         <div class="wfill" data-b="ch20-2"></div>
         <ul class="tips">
-          <li>Per stage data, the target is <b>Zarak</b>, level 42, a caster who heals (Hell's Gene) and acts quickly (Haste). He has company: Jadow, Rudora, Golbelius and a woken Byard, with five furies. Only Zarak has to fall, so the rush tactic from chapters 12 and 13 is worth trying.</li>
+          <li><b>You must defeat all five leaders</b> (confirmed on the Win/Lose screen): Jadow, Byard (Woke), Rudora, Golbelius and Zarak. Rushing one of them won't end it. Only the five furies can be left standing.</li>
+          <li>Zarak heals (Hell's Gene) and acts quickly (Haste), and he and Rudora both raise their side's morale every turn (Charisma), so take those two first. Golbelius hits hard from range but takes 30% less damage (Iron Wall). Byard (Woke) is a fast caster with an 85-unit reach who takes half damage once his morale drops to 80 or below (Last Ditch), so finish him while his morale is high.</li>
         </ul>
       </div>
       <div class="wbattle" id="w-ch14-3">
@@ -1623,12 +1626,14 @@ function setLevelQuiet(v) { level = Math.max(1, Math.min(MAXLV, v)); document.ge
 const MAPS = JSON.parse(document.getElementById('maps').textContent);
 const clsIcon = (c, sm) => '<svg class="cls' + (sm ? ' sm' : '') + '" aria-hidden="true"><use href="#ic-' + esc(c) + '"/></svg>';
 const winUnit = m => m && m.win === 1 ? U.get(Math.floor(m.winTarget / 10)) : null;
+// Win conditions seen on the in-game Win/Lose screen that differ from what the stage data alone suggests ([Japanese or '', English]).
+const WIN_SEEN = {'ch20-2': ['', 'Defeat Jadow, Byard (Woke), Rudora, Golbelius and Zarak']};
 function objective(id) {
   const m = MAPS[id]; if (!m) return '';
   const t = winUnit(m);
-  const win = m.win === 0 ? ['敵の全滅', 'Defeat all enemies'] : m.win === 1 && t ? [t.ja + 'の撃破', 'Defeat ' + t.name] : ['CT' + m.winCT + 'を越える', 'Hold out until CT ' + m.winCT + ', or defeat all enemies'];
+  const win = WIN_SEEN[id] ? WIN_SEEN[id] : m.win === 0 ? ['敵の全滅', 'Defeat all enemies'] : m.win === 1 && t ? [t.ja + 'の撃破', 'Defeat ' + t.name] : ['CT' + m.winCT + 'を越える', 'Hold out until CT ' + m.winCT + ', or defeat all enemies'];
   const lose = m.lose === 2 ? ['CT' + m.loseCT + 'を越える、またはすべての味方の撤退', 'CT passes ' + m.loseCT + ', or all allies retreat'] : ['すべての味方の撤退', 'All allies retreat'];
-  return '<div class="obj"><span class="w"><b>WIN</b>' + esc(win[1]) + ' <span class="ja">' + esc(win[0]) + '</span></span>' +
+  return '<div class="obj"><span class="w"><b>WIN</b>' + esc(win[1]) + (win[0] ? ' <span class="ja">' + esc(win[0]) + '</span>' : '') + '</span>' +
     '<span class="l"><b>LOSE</b>' + esc(lose[1]) + ' <span class="ja">' + esc(lose[0]) + '</span></span></div>';
 }
 function mapHtml(id) {
