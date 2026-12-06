@@ -390,8 +390,10 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <div class="wfill" data-b="ch3-3"></div>
         <ul class="tips">
           <li><b>Take this fight:</b> beating Big Mama gives her <b>soul</b>, your first one, which turns a skeleton into a real tank.</li>
-          <li>Big Mama hits hard and can survive a killing blow (Guts). Get her low, then commit everything in one round.</li>
-          <li>The hardest fight so far: it took us six attempts, finally won at level 16–17 after another tower visit.</li>
+          <li>Big Mama (level 13, 246 HP) hits hard, with a water special (Aqua Wave) and a physical area special (Blade Barrage). She wears a War God Shard, which takes 3 off each of her stats, so she's weaker than her level suggests.</li>
+          <li>She has two survival abilities. <b>Guts</b> leaves her on 1 HP after a lethal hit 20% of the time. <b>Grit</b> lets her ignore a hit completely, but only once her morale is 130 or more, and at her level the chance is small (about 6%). Get her low, then commit everything in one round, so one saved hit doesn't matter.</li>
+          <li><b>It can be won at low levels.</b> Another player's run won it with Hiro at 13 and Sato at 10. He held the stepped ground, let the goblins come to him and wore them down with specials, and took 76 turns over it. A skeleton then spent its whole AP bar on three specials in one turn to finish her. Specials always hit, so they're the safest way to land the last blows.</li>
+          <li>For us it was the hardest fight so far: six attempts, finally won at level 16–17 after another tower visit. The slow approach above saves those levels.</li>
         </ul>
       </div>
       <div class="wnext"><span class="label">Between chapters</span>
@@ -1095,7 +1097,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
 
   <!-- ===== Mechanics tab: one .card per topic, each with an id (m-level, m-damage, ...) for deep links. ===== -->
   <section id="mech" role="tabpanel" aria-labelledby="tab-mech" hidden style="gap:16px">
-    <div class="note"><p>How battles and growth actually work, worked out from the game's own rules and checked in play. Numbers are exact unless marked "about". <a href="#m-classes">Classes</a> · <a href="#m-level">Levels</a> · <a href="#m-exp">EXP &amp; funds</a> · <a href="#m-ap">AP &amp; moving</a> · <a href="#m-turn">Turn order</a> · <a href="#m-damage">Damage</a> · <a href="#m-hit">Hit &amp; crit</a> · <a href="#m-special">Specials</a> · <a href="#m-normal">Normal attack or special?</a> · <a href="#m-morale">Morale</a> · <a href="#m-ai">Enemy behaviour</a> · <a href="#m-skel">Skeletons &amp; souls</a> · <a href="#m-plan">Proposals</a> · <a href="#m-shop">Shops</a> · <a href="#m-routes">Routes compared</a> · <a href="#m-ngplus">New Game+</a></p></div>
+    <div class="note"><p>How battles and growth actually work, worked out from the game's own rules and checked in play. Numbers are exact unless marked "about". <a href="#m-classes">Classes</a> · <a href="#m-level">Levels</a> · <a href="#m-exp">EXP &amp; funds</a> · <a href="#m-ap">AP &amp; moving</a> · <a href="#m-turn">Turn order</a> · <a href="#m-damage">Damage</a> · <a href="#m-hit">Hit &amp; crit</a> · <a href="#m-special">Specials</a> · <a href="#m-normal">Normal attack or special?</a> · <a href="#m-combo">Chains &amp; combos</a> ·<a href="#m-morale">Morale</a> · <a href="#m-ai">Enemy behaviour</a> · <a href="#m-skel">Skeletons &amp; souls</a> · <a href="#m-plan">Proposals</a> · <a href="#m-shop">Shops</a> · <a href="#m-routes">Routes compared</a> · <a href="#m-ngplus">New Game+</a></p></div>
 
     <div class="card" id="m-classes">
       <span class="label">Classes</span>
@@ -1202,6 +1204,7 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <li>Specials <b>always hit</b> and never crit. Physical specials use power × (level + 99)% + weapon × 1.3 + STR against defense. Elemental specials use power × (level + 99)% + weapon magic + INT against the target's INT, then the element resistance. Against elemental specials and magic attacks, DEF doesn't help; INT and elemental resistance do. Physical specials still go against DEF.</li>
         <li>Charging a special to level II or III adds 5 or 10 to its power.</li>
         <li>Healing specials restore a percentage of the target's max HP that grows with the caster's INT.</li>
+        <li>Some pairs of characters also get a joint special, and a badly hurt unit's level III attack can pull a nearby ally in for a free hit. See <a href="#m-combo">Chains &amp; combo specials</a>.</li>
       </ul>
     </div>
 
@@ -1214,6 +1217,40 @@ details.mapbox > summary { cursor: pointer; font: 600 14px var(--display); lette
         <li><b>Elemental weakness:</b> against a target at −30% or worse to an element you have, the special usually wins.</li>
         <li><b>Finishing:</b> a cheap special on a nearly dead enemy still earns the full kill.</li>
       </ul>
+    </div>
+
+    <div class="card" id="m-combo">
+      <span class="label">Chains &amp; combo specials</span>
+      <p><b>CHAIN</b> is a free follow-up hit from an ally. It happens only when <b>all three</b> of these are true:</p>
+      <ul class="tips">
+        <li>The attacker is <b>below ¼ of their max HP</b>.</li>
+        <li>The attack is a normal attack charged to <b>level III</b>.</li>
+        <li>An ally can hit the same enemy with their own normal attack <b>from where they stand</b>, without moving. If several allies can, the one closest to the attacker joins in.</li>
+      </ul>
+      <p>"CHAIN" appears over the ally, who swings straight away using their own attack, so a wide sweep like Hiro's can catch more than one enemy. <b>The ally spends no AP</b>, even on someone else's turn. It isn't random: if all three hold, it always happens.</p>
+      <p><b>Setting it up:</b></p>
+      <ul class="tips">
+        <li>Park a hard hitter such as Hiro next to an enemy.</li>
+        <li>On a ranged unit's turn, if that unit is under ¼ HP, fire a level III shot at the enemy next to Hiro. A low-HP archer or gunner standing back is the natural fit.</li>
+        <li>Only do this when the shooter is out of enemy reach, then heal them.</li>
+      </ul>
+      <p><b>Combo specials</b> (合体技) are joint specials for fixed pairs. When one is ready, a purple <b>X</b> icon appears above the I / II / III specials in the Extra menu.</p>
+      <table class="mini"><thead><tr><th class="l">Combo</th><th class="l">Pair</th><th>Power</th><th class="l">Area</th></tr></thead><tbody>
+        <tr><td class="l">Whirlfire</td><td class="l">Hiro + Orochimaru</td><td>150</td><td class="l">circle</td></tr>
+        <tr><td class="l">Dragon Blaze</td><td class="l">Hiro + Shinba</td><td>150</td><td class="l">circle</td></tr>
+        <tr><td class="l">Friendship</td><td class="l">Shinba + Salty</td><td>140</td><td class="l">long rectangle</td></tr>
+        <tr><td class="l">Gale Slash</td><td class="l">Hiro + Sato</td><td>140</td><td class="l">circle</td></tr>
+        <tr><td class="l">Thunderwind</td><td class="l">Zakifon + Chiku</td><td>140</td><td class="l">circle</td></tr>
+      </tbody></table>
+      <p>The X shows up only when <b>all</b> of these are true:</p>
+      <ul class="tips">
+        <li><b>Both</b> characters have learned their third special. That's level 28 for Hiro, 27 for Sato, 30 for Zakifon and 32 for Chiku.</li>
+        <li><b>Both</b> have a full SP bar (300).</li>
+        <li>The unit using it has at least 3 AP.</li>
+        <li>The partner is on the field and within about 3 cells.</li>
+      </ul>
+      <p>No morale is needed. It costs the user 3 AP, and <b>both</b> characters lose all their SP. The partner needs no AP of their own.</p>
+      <p><b>Getting a combo early:</b> shards that start you with SP let you fire one on the first turn. Hiro + Sato (Gale Slash) and Zakifon + Chiku (Thunderwind) are the easiest pairs, since all four are in your party for most of the game.</p>
     </div>
 
     <div class="card" id="m-morale">
