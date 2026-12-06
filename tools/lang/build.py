@@ -24,6 +24,7 @@ import strpack  # noqa: E402
 import textfile  # noqa: E402
 import xbf  # noqa: E402
 import hdfont  # noqa: E402
+import latinfont  # noqa: E402
 import images  # noqa: E402
 import codepatch  # noqa: E402
 
@@ -70,6 +71,10 @@ def main():
     out_dir = os.path.join(lang_dir, 'build')
     font = xbf.read(os.path.join(a.disc, 'RESOURCE', 'FONT', 'JAPFONT.XBF'))
     rooms = layout.rooms(extract.collect(a.disc), font)
+    # Rooms are measured with the game's letters; translations are wrapped with the ones they will be drawn in.
+    exact, latin_ttf = latinfont.apply(font, lang_dir)
+    if latin_ttf:
+        print('letters drawn from %s' % latin_ttf)
     trans = load(lang_dir)
     problems, written, done, total = [], [], 0, 0
     pack_dir = os.path.join(a.disc, 'JAPPACK')
@@ -159,7 +164,7 @@ def main():
         # High-resolution glyphs for scaled rendering (PS2X_GS_SCALE > 1); see hdfont.py.
         path = os.path.join(out_dir, 'HDFONT.BIN')
         try:
-            n, _, ttf = hdfont.build(font, path)
+            n, _, ttf = hdfont.build(font, path, exact=exact)
             print('%d high-resolution glyphs from %s' % (n, ttf or 'the game font'))
             written.append(path)
         except ImportError:

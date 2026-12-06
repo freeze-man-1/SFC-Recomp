@@ -28,6 +28,7 @@ import extract  # noqa: E402
 import layout  # noqa: E402
 import textfile  # noqa: E402
 import xbf  # noqa: E402
+import latinfont  # noqa: E402
 
 NBSP = ' '
 
@@ -346,6 +347,8 @@ def main():
     ids = ids_by_line(a.disc)
     jp = extract.collect(a.disc)
     rooms = layout.rooms(jp, font.f)
+    if not a.jp:
+        latinfont.apply(font.f, os.path.join(a.lang, a.code))  # the letters build.py draws the translation in
     rep = Report()
 
     tr, names, plans = {}, {'character': [], 'skill': [], 'ability': []}, []

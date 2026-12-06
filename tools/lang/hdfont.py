@@ -9,7 +9,8 @@ renderer recognises a character texture by its pixels and samples the large glyp
 game changes. tools/lang/build.py runs this for its language; for Japanese (the disc as it is) run it with `ja`.
 
 Each outline glyph is fitted to the ink box of the game's glyph, so line breaks, spacing and alignment stay exactly
-as the game lays them out. Characters the outline font lacks are scaled up from the game's own pixels.
+as the game lays them out. Characters the outline font lacks are scaled up from the game's own pixels. A
+translation's ASCII letters are redrawn by latinfont.py, which passes their glyphs in as they are.
 
 HDFONT.BIN (little-endian):
   "HDF2", u32 scale (4), u32 count
@@ -27,6 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import xbf  # noqa: E402
+import latinfont  # noqa: E402
 
 SCALE = 4
 # Codes the game font draws as another character (Shift-JIS habit: 0x5C is the yen sign).
@@ -146,7 +148,9 @@ def draw(rows, outline, ch):
     return canvas.tobytes()
 
 
-def build(font, out_path, ttf=None, index=0):
+def build(font, out_path, ttf=None, index=0, exact=None):
+    """exact: {code: coverage} for glyphs drawn elsewhere at this file's scale (latinfont.make)."""
+    exact = exact or {}
     ttf = ttf or find_ttf()
     outline = Outline(ttf, index) if ttf else None
     seen, records, missing = set(), [], 0
@@ -158,11 +162,11 @@ def build(font, out_path, ttf=None, index=0):
         key = ink_key(rows)
         if key in seen:
             continue
-        cov = draw(rows, outline, SHOWN_AS.get(code, chr(code)))
+        cov = exact.get(code) or draw(rows, outline, SHOWN_AS.get(code, chr(code)))
         if cov is None:
             continue
         seen.add(key)
-        if outline is None or outline.glyph(SHOWN_AS.get(code, chr(code))) is None:
+        if code not in exact and (outline is None or outline.glyph(SHOWN_AS.get(code, chr(code))) is None):
             missing += 1
         records.append(struct.pack('<QBBBB', key, len(rows[0]), len(rows), box[0], box[1]) + cov)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
@@ -185,7 +189,9 @@ def main():
     path = os.path.join(build_dir, 'RESOURCE', 'FONT', 'JAPFONT.XBF')
     if not os.path.exists(path):
         path = os.path.join(a.disc, 'RESOURCE', 'FONT', 'JAPFONT.XBF')
-    n, missing, ttf = build(xbf.read(path), os.path.join(build_dir, 'HDFONT.BIN'), a.ttf, a.index)
+    font = xbf.read(path)
+    exact, _ = latinfont.apply(font, os.path.join(a.lang, a.code))  # the same letters build.py wrote
+    n, missing, ttf = build(font, os.path.join(build_dir, 'HDFONT.BIN'), a.ttf, a.index, exact)
     print('%d high-resolution glyphs from %s (%d scaled up from the game font) -> %s'
           % (n, ttf or 'no outline font', missing, os.path.join(build_dir, 'HDFONT.BIN')))
 

@@ -156,5 +156,11 @@ game cuts most fields at ASCII spaces, so the builder writes spaces in one-word 
 U+00A0. The runtime's disc file server (`overrides/sfc_fs.cpp`, `Disc::layered`) serves any file found in the
 build folder in place of the disc's copy. The game code is not changed.
 
-Tools: `tools/lang/pack.py` (language packs), `strpack.py` (archives), `xbf.py` (font), `hdfont.py` (high-resolution glyphs), `textfile.py` (text files), `catalog.py` (domains,
+The game's own ASCII letters were made for the odd English word in Japanese text: two baselines, uneven gaps and
+1-pixel stems. `build.py` redraws them (codes 0x21-0x7E and the space) from an outline font with its real widths on
+one baseline, and draws their high-resolution glyphs from the same outline (`latinfont.py`; Noto Sans, else DejaVu
+Sans, Segoe UI or Arial). Translations are wrapped and checked with those widths. `latin_font = no` in
+`lang/<code>/language.ini` keeps the game's letters.
+
+Tools: `tools/lang/pack.py` (language packs), `strpack.py` (archives), `xbf.py` (font), `latinfont.py` (letters), `hdfont.py` (high-resolution glyphs), `textfile.py` (text files), `catalog.py` (domains,
 field kinds, limits, PO files), `layout.py` (room and wrapping), `extract.py`, `update.py`, `build.py`.
