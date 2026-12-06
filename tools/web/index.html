@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SFC Web Build</title>
+<style>
+  :root { --bg: #f6f6f4; --fg: #1d1d1b; --muted: #6b6b66; --line: #d8d8d2; --accent: #2d5fa8; --err: #a8322d; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #161615; --fg: #ececea; --muted: #9a9a94; --line: #34342f; --accent: #7aa7e8; --err: #e8847a; }
+  }
+  :root[data-theme="dark"] { --bg: #161615; --fg: #ececea; --muted: #9a9a94; --line: #34342f; --accent: #7aa7e8; --err: #e8847a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.note { color: var(--muted); margin: 0 0 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  button, label.btn { font: inherit; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px;
+                      background: transparent; color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { font-variant-numeric: tabular-nums; }
+  .err { color: var(--err); }
+  canvas { display: block; width: 100%; max-width: 960px; aspect-ratio: 4 / 3; background: #000; margin-top: 12px; outline: none; }
+  pre#log { height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px;
+            font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; margin-top: 12px; }
+  input[type=file] { display: none; }
+  code { font: 13px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Spectral Force Chronicle — web build (experimental)</h1>
+  <p class="note">Local only. The disc files are copied from your own disc folder into this browser's private storage
+    (OPFS); they never leave this machine.</p>
+  <div class="row">
+    <label class="btn" for="pick">Choose disc folder…</label>
+    <input id="pick" type="file" webkitdirectory multiple>
+    <label><input id="skipMovies" type="checkbox"> skip MOVIE/ (2.2 GB; the game will not boot without it)</label>
+    <button id="fromServer" hidden>Copy from local server</button>
+    <button id="start" class="primary" disabled>Start</button>
+    <button id="wipe">Remove disc copy</button>
+  </div>
+  <div class="row">
+    <span>Saves:</span>
+    <button id="exportSaves">Export saves (.zip)</button>
+    <label class="btn" for="importZip">Import .zip…</label>
+    <input id="importZip" type="file" accept=".zip,application/zip">
+    <label class="btn" for="importDir">Import folder…</label>
+    <input id="importDir" type="file" webkitdirectory multiple>
+  </div>
+  <p class="note">Keys: arrows move, Enter = Start, Z/X/A/S = face buttons (see the options), F10 opens the options
+    menu, ` (left of 1) fast-forwards. Import while the game is stopped (reload the page first): a folder can be a
+    native <code>mc0</code> folder or one save folder such as <code>BISLPM-65967SAVEFILE</code>.</p>
+  <div id="status">Checking storage…</div>
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  <pre id="log"></pre>
+</main>
+<script>
+"use strict";
+const statusEl = document.getElementById("status");
+const logEl = document.getElementById("log");
+const startBtn = document.getElementById("start");
+const ELF = "SLPM_659.67";
+let logLines = [];
+const logHead = [];
+function log(text, isErr) {
+  // The first 300 lines (boot) are kept, then the latest 1500.
+  if (logHead.length < 300) logHead.push(text);
+  else { logLines.push(text); if (logLines.length > 2000) logLines = logLines.slice(-1500); }
+  logEl.textContent = logHead.join("\n") + (logLines.length ? "\n[…]\n" + logLines.slice(-1500).join("\n") : "");
+  logEl.scrollTop = logEl.scrollHeight;
+  (isErr ? console.warn : console.log)(text);
+}
+function setStatus(text, isErr) { statusEl.textContent = text; statusEl.className = isErr ? "err" : ""; }
+const mb = n => (n / 1048576).toFixed(1) + " MB";
+
+async function discDir(create) {
+  const root = await navigator.storage.getDirectory();
+  return root.getDirectoryHandle("disc", { create });
+}
+async function refresh() {
+  if (!self.crossOriginIsolated) {
+    setStatus("This page is not cross-origin isolated (needs COOP/COEP headers): serve it with tools/web/serve.py.", true);
+    return;
+  }
+  if (!navigator.storage || !navigator.storage.getDirectory) {
+    setStatus("This browser has no Origin Private File System.", true);
+    return;
+  }
+  try {
+    const dir = await discDir(false);
+    const f = await (await dir.getFileHandle(ELF)).getFile();
+    const est = await navigator.storage.estimate();
+    setStatus(`Disc copy ready (${ELF} ${mb(f.size)}; storage used ${mb(est.usage)} of ${mb(est.quota)}).`);
+    startBtn.disabled = false;
+  } catch (e) {
+    setStatus(`No disc copy yet: choose the folder that holds ${ELF} (the extracted disc).`);
+    startBtn.disabled = true;
+  }
+}
+
+document.getElementById("pick").addEventListener("change", async (ev) => {
+  const files = [...ev.target.files];
+  if (!files.length) return;
+  // webkitRelativePath is "<chosen folder>/<path>": drop the first component.
+  const rel = f => f.webkitRelativePath.split("/").slice(1).join("/");
+  const skip = document.getElementById("skipMovies").checked;
+  const todo = files.filter(f => rel(f) && !(skip && rel(f).toUpperCase().startsWith("MOVIE/")));
+  if (!todo.some(f => rel(f) === ELF)) { setStatus(`That folder has no ${ELF} at its top level.`, true); return; }
+  const total = todo.reduce((n, f) => n + f.size, 0);
+  let done = 0;
+  startBtn.disabled = true;
+  const root = await discDir(true);
+  for (const f of todo) {
+    const parts = rel(f).split("/");
+    let dir = root;
+    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
+    const handle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+    const existing = await handle.getFile();
+    if (existing.size !== f.size) {
+      const w = await handle.createWritable();
+      await f.stream().pipeTo(w);
+    }
+    done += f.size;
+    setStatus(`Copying ${rel(f)} — ${mb(done)} / ${mb(total)}`);
+  }
+  await refresh();
+});
+
+// serve.py --disc: the same copy, from the local server's /disc/ instead of a folder picker.
+(async () => {
+  const r = await fetch("disc-manifest.json").catch(() => null);
+  if (!r || !r.ok) return;
+  const list = await r.json();
+  const btn = document.getElementById("fromServer");
+  btn.hidden = false;
+  btn.onclick = async () => {
+    const skip = document.getElementById("skipMovies").checked;
+    const todo = list.filter(e => !(skip && e.path.toUpperCase().startsWith("MOVIE/")));
+    const total = todo.reduce((n, e) => n + e.size, 0);
+    let done = 0;
+    btn.disabled = startBtn.disabled = true;
+    const root = await discDir(true);
+    for (const e of todo) {
+      const parts = e.path.split("/");
+      let dir = root;
+      for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
+      const handle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+      if ((await handle.getFile()).size !== e.size) {
+        const resp = await fetch("disc/" + e.path.split("/").map(encodeURIComponent).join("/"));
+        await resp.body.pipeTo(await handle.createWritable());
+      }
+      done += e.size;
+      setStatus(`Copying ${e.path} — ${mb(done)} / ${mb(total)}`);
+    }
+    btn.disabled = false;
+    await refresh();
+  };
+})();
+
+document.getElementById("wipe").addEventListener("click", async () => {
+  const root = await navigator.storage.getDirectory();
+  try { await root.removeEntry("disc", { recursive: true }); } catch (e) {}
+  await refresh();
+});
+
+
+// ---- Saves: /opfs/saves/mc0 and mc1 (PS2X_MC_DIR, set by web_main.cpp). Exported as a plain (stored) zip.
+let running = false;
+async function savesDir(create) {
+  const root = await navigator.storage.getDirectory();
+  return root.getDirectoryHandle("saves", { create });
+}
+async function listFiles(dir, prefix, out) {
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind === "directory") await listFiles(h, prefix + name + "/", out);
+    else out.push({ path: prefix + name, file: await h.getFile() });
+  }
+  return out;
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = ~0; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+function makeZip(entries) {  // entries: [{path, data: Uint8Array}]
+  const parts = [], central = [], enc = new TextEncoder();
+  let off = 0;
+  for (const e of entries) {
+    const name = enc.encode(e.path), crc = crc32(e.data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true);
+    h.setUint32(14, crc, true); h.setUint32(18, e.data.length, true); h.setUint32(22, e.data.length, true);
+    h.setUint16(26, name.length, true);
+    parts.push(h.buffer, name, e.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+    c.setUint32(16, crc, true); c.setUint32(20, e.data.length, true); c.setUint32(24, e.data.length, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(c.buffer, name);
+    off += 30 + name.length + e.data.length;
+  }
+  const size = central.reduce((n, b) => n + b.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, size, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+async function readZip(buf) {  // stored and deflated entries, from the central directory
+  const v = new DataView(buf), out = [], dec = new TextDecoder();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("not a zip file");
+  let p = v.getUint32(e + 16, true);
+  for (let i = 0, n = v.getUint16(e + 10, true); i < n; i++) {
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+    const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true);
+    const name = dec.decode(new Uint8Array(buf, p + 46, nlen)), lh = v.getUint32(p + 42, true);
+    p += 46 + nlen + xlen + clen;
+    if (name.endsWith("/")) continue;
+    const start = lh + 30 + v.getUint16(lh + 26, true) + v.getUint16(lh + 28, true);
+    let data = new Uint8Array(buf, start, csize);
+    if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream()
+                                   .pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    else if (method !== 0) throw new Error(`${name}: unsupported zip compression ${method}`);
+    out.push({ path: name, data });
+  }
+  return out;
+}
+// Maps an imported path to mc0/... or mc1/...: "mc1/X/..." stays on card 2, "mc0/X/...", "X/..." and a bare save
+// folder's files go to card 1. Only paths inside a save folder (dir/file) are kept.
+function savePath(parts, folderName) {
+  parts = parts.filter(Boolean);
+  let card = "mc0";
+  if (parts.length && /^mc[01]$/i.test(parts[0])) card = parts.shift().toLowerCase();
+  if (parts.length === 1 && folderName) parts.unshift(folderName);
+  if (parts.length !== 2 || parts.some(x => x === "." || x === "..")) return null;
+  return card + "/" + parts.join("/");
+}
+async function writeSaves(entries) {
+  if (running) { setStatus("Reload the page (stopping the game) before importing saves.", true); return; }
+  if (!entries.length) { setStatus("Nothing to import: no save folders found.", true); return; }
+  const root = await savesDir(true);
+  const have = new Set((await listFiles(root, "", [])).map(f => f.path));
+  const clash = [...new Set(entries.filter(e => have.has(e.path)).map(e => e.path.split("/").slice(0, 2).join("/")))];
+  if (clash.length && !confirm(`Replace these saves?\n${clash.join("\n")}`)) return;
+  for (const e of entries) {
+    const parts = e.path.split("/");
+    let dir = root;
+    for (const x of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(x, { create: true });
+    const w = await (await dir.getFileHandle(parts[parts.length - 1], { create: true })).createWritable();
+    await w.write(e.data); await w.close();
+  }
+  const folders = new Set(entries.map(e => e.path.split("/").slice(0, 2).join("/")));
+  setStatus(`Imported ${entries.length} files (${[...folders].join(", ")}).`);
+}
+document.getElementById("exportSaves").addEventListener("click", async () => {
+  try {
+    const files = await listFiles(await savesDir(true), "", []);
+    if (!files.length) { setStatus("There are no saves yet.", true); return; }
+    const entries = [];
+    for (const f of files) entries.push({ path: f.path, data: new Uint8Array(await f.file.arrayBuffer()) });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(makeZip(entries));
+    a.download = `sfc-saves-${new Date().toISOString().slice(0, 10)}.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    setStatus(`Exported ${files.length} files.`);
+  } catch (e) { setStatus("Export failed: " + e.message, true); }
+});
+document.getElementById("importZip").addEventListener("change", async ev => {
+  const f = ev.target.files[0]; ev.target.value = "";
+  if (!f) return;
+  try {
+    const entries = [];
+    for (const e of await readZip(await f.arrayBuffer())) {
+      const p = savePath(e.path.split("/"), null);
+      if (p) entries.push({ path: p, data: e.data });
+    }
+    await writeSaves(entries);
+  } catch (e) { setStatus("Import failed: " + e.message, true); }
+});
+document.getElementById("importDir").addEventListener("change", async ev => {
+  const files = [...ev.target.files]; ev.target.value = "";
+  if (!files.length) return;
+  try {
+    const top = files[0].webkitRelativePath.split("/")[0];
+    // The chosen folder is either a card (mc0/mc1 or any folder of save folders) or one save folder.
+    const isSave = files.some(f => f.webkitRelativePath.split("/").length === 2 && f.name === "icon.sys");
+    const entries = [];
+    for (const f of files) {
+      const rel = f.webkitRelativePath.split("/").slice(1);
+      const card = /^mc1$/i.test(top) ? ["mc1"] : [];
+      const p = isSave ? savePath(rel, top) : savePath(card.concat(rel), null);
+      if (p) entries.push({ path: p, data: new Uint8Array(await f.arrayBuffer()) });
+    }
+    await writeSaves(entries);
+  } catch (e) { setStatus("Import failed: " + e.message, true); }
+});
+
+startBtn.addEventListener("click", () => {
+  startBtn.disabled = true;
+  running = true;
+  setStatus("Loading the game…");
+  const params = new URLSearchParams(location.search);
+  window.Module = {
+    canvas: document.getElementById("canvas"),
+    arguments: ["/opfs/disc/" + ELF],
+    print: t => log(t),
+    printErr: t => log(t, true),
+    preRun: [() => {
+      // WebGL has no shared contexts, so the GS runs on the CPU rasterizer and the host only uploads frames.
+      Module.ENV.PS2X_GS = params.get("gs") || "cpu";
+      for (const [k, v] of params) if (k.startsWith("PS2X_")) Module.ENV[k] = v;
+    }],
+    onAbort: what => setStatus("Stopped: " + what, true),
+    setStatus: t => { if (t) setStatus(t); },
+  };
+  const s = document.createElement("script");
+  s.src = "ps2EntryRunner.js";
+  document.body.appendChild(s);
+  document.getElementById("canvas").focus();
+});
+
+// "Restart now" in the options menu reloads the page with this flag (ps2_settings.cpp): start again right away.
+refresh().then(() => {
+  let again = false;
+  try { again = sessionStorage.getItem("ps2x-autostart") === "1"; sessionStorage.removeItem("ps2x-autostart"); } catch (e) {}
+  if (again && !startBtn.disabled) startBtn.click();
+});
+</script>
+</body>
+</html>
