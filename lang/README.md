@@ -136,7 +136,8 @@ buttons; MAP003: battle start, victory/defeat, win/lose panels, defeat menu). `l
 for each texture, the boxes to wipe and the words to draw there, with a few text styles (font, size, colours,
 shadow, outline, glow). `build.py` reads the textures from the disc, redraws them and writes `MAP.STR` to the build
 folder; the file itself holds only coordinates and the translation, so it goes into language packs as it is. It
-needs Python's Pillow and numpy (`pip install pillow numpy`); without them those words stay Japanese.
+needs Python's Pillow and numpy (`pip install pillow numpy`; the Windows release includes both); without them those
+words stay Japanese.
 
 ```bash
 python3 tools/lang/images.py en --png /tmp/check

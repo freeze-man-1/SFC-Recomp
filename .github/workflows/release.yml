@@ -74,6 +74,8 @@ jobs:
         shell: bash
         run: |
           python tools/release/fetch_toolchain.py
+          # The language tools run on the bundled Python: its Pillow (with FreeType) and numpy must load.
+          deps/toolchain/python/python.exe -c "import numpy, PIL.Image, PIL.ImageFont, PIL.features as f; assert f.check('freetype2'); print('Pillow', PIL.Image.__version__, 'numpy', numpy.__version__)"
           tc=$(cygpath -w "$PWD/deps/toolchain")
           { echo "$tc\\llvm-mingw\\bin"; echo "$tc\\cmake\\bin"; echo "$tc\\ninja"; } >> "$GITHUB_PATH"
           { echo "CC=clang"; echo "CXX=clang++"; } >> "$GITHUB_ENV"

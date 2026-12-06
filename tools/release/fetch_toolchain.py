@@ -8,7 +8,8 @@ Every download is pinned to one release and checked against its SHA-256. DIR (de
   llvm-mingw/   Clang, LLD and libc++ with the MinGW-w64 runtime (x86-64 target only; the other targets are left out)
   cmake/        CMake
   ninja/        Ninja (ninja.exe, COPYING)
-  python/       Python (the python.org NuGet build: a plain install, with no ._pth file)
+  python/       Python (the python.org NuGet build: a plain install, with no ._pth file), with Pillow and numpy in
+                its site-packages for the language tools (menu pictures, letters and sharp text)
   README.txt    what each one is, its version, license and source
 
 Run on any OS (it only downloads and unzips). tools/release/make_bundle.py --toolchain DIR copies it into the bundle;
@@ -28,6 +29,8 @@ LLVM_MINGW = "20261117"
 CMAKE = "4.5.1"
 NINJA = "1.13.2"
 PYTHON = "3.13.17"
+PILLOW = "12.3.0"
+NUMPY = "2.5.5"
 
 # name, url, sha256, folder in the zip to take (None: the whole zip), destination folder
 DOWNLOADS = [
@@ -47,6 +50,18 @@ DOWNLOADS = [
      f"https://api.nuget.org/v3-flatcontainer/python/{PYTHON}/python.{PYTHON}.nupkg",
      "dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5",
      "tools/", "python"),
+]
+# Wheels for the bundled Python (cp313, win_amd64), unzipped into its site-packages. tools/lang uses them to redraw
+# the menu pictures and the letters and to make the high-resolution glyphs; without them those stay as the game has them.
+WHEELS = [
+    ("pillow",
+     "https://files.pythonhosted.org/packages/a6/9b/7a58e61d62be561da3a356fe2384d4059a6345fc130e23ef1c36a5b81d24/"
+     f"pillow-{PILLOW}-cp313-cp313-win_amd64.whl",
+     "1cca606cd25738df4ed873d5ad46bbdb3d83b5cbca291f6b4ff13a4df6b0bbe8"),
+    ("numpy",
+     "https://files.pythonhosted.org/packages/45/74/bb9161943fb65caf24e4bb04c788f5c7815e6cb78ac595e7f46781033c82/"
+     f"numpy-{NUMPY}-cp313-cp313-win_amd64.whl",
+     "e0608d1585557b68dcb6a70a41654f7536567960afad79d91752d2863b242b68"),
 ]
 # Ninja's zip holds only ninja.exe; its license (Apache 2.0) goes with it.
 NINJA_COPYING = (f"https://raw.githubusercontent.com/ninja-build/ninja/v{NINJA}/COPYING",
@@ -69,6 +84,16 @@ Ninja {NINJA}   https://ninja-build.org   Apache 2.0 (ninja/COPYING)
     Source: https://github.com/ninja-build/ninja/releases/tag/v{NINJA}
 Python {PYTHON}   https://www.python.org   PSF License (python/LICENSE.txt)
     The NuGet build from https://www.nuget.org/packages/python/{PYTHON}; source at https://www.python.org/downloads/
+Pillow {PILLOW}   https://python-pillow.github.io   MIT-CMU (HPND) License
+    The win_amd64 wheel from https://pypi.org/project/pillow/{PILLOW}/, in python/Lib/site-packages. It carries
+    libjpeg-turbo, libpng, zlib, libtiff, libwebp, FreeType (used under the FreeType License), HarfBuzz, Little CMS,
+    OpenJPEG and others, all under permissive licenses; the full texts are in
+    python/Lib/site-packages/pillow-{PILLOW}.dist-info. Source: https://github.com/python-pillow/Pillow/tree/{PILLOW}
+numpy {NUMPY}   https://numpy.org   BSD 3-Clause
+    The win_amd64 wheel from https://pypi.org/project/numpy/{NUMPY}/, in python/Lib/site-packages. It carries
+    OpenBLAS with LAPACK (BSD 3-Clause), the GCC runtime (GPL 3 with the GCC Runtime Library Exception) and
+    Microsoft's C++ runtime (msvcp140, which Microsoft lets programs redistribute). The license texts are in
+    python/Lib/site-packages/numpy-{NUMPY}.dist-info. Source: https://github.com/numpy/numpy/tree/v{NUMPY}
 
 None of them is changed. They run only on your PC, to build the game from your own disc.
 """
@@ -146,8 +171,14 @@ def main():
     # The NuGet package's pip is not needed to build, and would only invite installing things into the bundle.
     for p in ("Lib/site-packages/pip", "Scripts"):
         shutil.rmtree(os.path.join(out, "python", p), ignore_errors=True)
+    # A wheel is a zip laid out as site-packages; unzipping it is what pip does for these two (no scripts to make).
+    site = os.path.join(out, "python", "Lib", "site-packages")
+    for name, url, digest in WHEELS:
+        wheel = fetch(url, digest, os.path.join(cache, url.rsplit("/", 1)[1]))
+        print(f"{name}: {unpack(wheel, None, site)} files", flush=True)
 
-    for exe in ("llvm-mingw/bin/clang++.exe", "cmake/bin/cmake.exe", "ninja/ninja.exe", "python/python.exe"):
+    for exe in ("llvm-mingw/bin/clang++.exe", "cmake/bin/cmake.exe", "ninja/ninja.exe", "python/python.exe",
+                "python/Lib/site-packages/PIL/Image.py", "python/Lib/site-packages/numpy/__init__.py"):
         if not os.path.isfile(os.path.join(out, exe)):
             sys.exit(f"{exe} is missing from {out}")
     with open(os.path.join(out, "README.txt"), "w", encoding="utf-8", newline="\r\n") as f:

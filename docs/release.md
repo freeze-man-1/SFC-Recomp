@@ -15,9 +15,11 @@ You need:
 - An x86-64 processor with AVX2 (Intel Haswell from 2013 or later, AMD Excavator or Zen) and OpenGL ES 3.0 graphics.
 - Tools to build the game:
   - **Linux:** Python 3.9+, CMake 3.21+ and GCC 13+ or Clang 17+. Ubuntu 24.04, for example:
-    `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev`.
+    `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev python3-pil python3-numpy`.
+    Pillow and numpy (`python3-pil python3-numpy`, or `pip install pillow numpy`) are only needed for language packs.
   - **Windows:** nothing to install. The release carries the open-source tools it builds with in `deps/toolchain`:
-    llvm-mingw (Clang with the MinGW-w64 runtime), CMake, Ninja and Python (see "Windows toolchain" below). The
+    llvm-mingw (Clang with the MinGW-w64 runtime), CMake, Ninja and Python with Pillow and numpy (see "Windows
+    toolchain" below). The
     game asks the graphics driver for an OpenGL ES 3 context; current NVIDIA, AMD and Intel drivers
     give one. If yours does not, the game says which functions are missing: putting ANGLE's `libEGL.dll` and
     `libGLESv2.dll` (from a Chrome or Edge install, for example) next to `sfc-game.exe` may help, though this is
@@ -72,8 +74,10 @@ options' language list (F10) shows it as well. Lines that don't match your disc 
 stay Japanese.
 
 Packs go to the data folder's `lang` (`settings.ini`: `[paths] lang_dir`). `sfc-launcher --add-language PACK|URL`
-does the same without the window. Sharper text at higher internal resolutions needs Python's Pillow
-(`pip install pillow`); without it the game's own pixel font is used.
+does the same without the window. A pack uses Python's Pillow and numpy to redraw the words in the menu pictures and
+the English letters, and to make sharp text for higher internal resolutions. The Windows release includes both; on
+Linux install them (`python3-pil python3-numpy`). Without them those words stay Japanese and the game's own pixel
+letters are used.
 
 ## For maintainers: publishing
 
@@ -140,10 +144,13 @@ development files on Linux and to a prebuilt download on Windows.
 ### Windows toolchain
 
 The Windows bundle's `deps/toolchain` holds unchanged releases of llvm-mingw, CMake, Ninja and Python (the python.org
-NuGet build), fetched by `tools/release/fetch_toolchain.py`, which pins each one's version and SHA-256. Its
-`README.txt` names their licenses (Apache 2.0 with LLVM exceptions, ZPL and MIT for MinGW-w64, BSD 3-Clause, Apache
-2.0, PSF) and their sources; each license file is inside its folder. None of them is GPL. Only llvm-mingw's x86-64
-target is kept, which leaves it at about 530 MB unpacked; the whole toolchain adds about 250 MB to the zip.
+NuGet build), with the Pillow and numpy wheels for that Python unzipped into its `Lib/site-packages` for the language
+tools. `tools/release/fetch_toolchain.py` fetches them and pins each one's version and SHA-256. Its `README.txt`
+names their licenses (Apache 2.0 with LLVM exceptions, ZPL and MIT for MinGW-w64, BSD 3-Clause, Apache 2.0, PSF,
+MIT-CMU for Pillow and BSD 3-Clause for numpy) and their sources; each license file is inside its folder, Pillow's and
+numpy's (with the libraries their wheels carry) in their `.dist-info` folders. The only GPL code is the GCC runtime
+inside numpy's OpenBLAS, under the GCC Runtime Library Exception. Only llvm-mingw's x86-64 target is kept, which
+leaves it at about 530 MB unpacked; the whole toolchain adds about 270 MB to the zip.
 
 When `deps/toolchain` is there, the launcher runs `build_game.py` with its Python, and `build_game.py` puts its Clang,
 CMake and Ninja first on `PATH` and links the game with `-static`, so `sfc-game.exe` needs only FFmpeg's DLLs. CI
