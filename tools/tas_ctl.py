@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BIN = os.path.join(ROOT, 'PS2Recomp/out/dev-sdl3/ps2xRuntime/ps2EntryRunner')
+BIN = os.environ.get('PS2X_TAS_BIN') or os.path.join(ROOT, 'PS2Recomp/out/dev-sdl3/ps2xRuntime/ps2EntryRunner')
 WORK = os.path.join(ROOT, 'runs/tas-scratch/ctl')
 
 
@@ -30,8 +30,9 @@ def _guest(sym):
 
 class Game:
     def __init__(self, state=None, work=WORK, show=False):
-        # one game at a time: never start a second next to a running one (it may be the user's)
-        if subprocess.run(['pgrep', '-x', 'ps2EntryRunner'], capture_output=True).returncode == 0:
+        # one game at a time: never start a second next to a running one (it may be the user's), unless the user
+        # said a headless bot may run beside it (PS2X_TAS_BESIDE=1)
+        if os.environ.get('PS2X_TAS_BESIDE') != '1' and subprocess.run(['pgrep', '-x', 'ps2EntryRunner'], capture_output=True).returncode == 0:
             raise RuntimeError('a ps2EntryRunner is already running; not starting another')
         os.makedirs(work, exist_ok=True)
         self.work = work
@@ -43,7 +44,7 @@ class Game:
         mov = os.path.join(work, 'idle.mov')  # a movie keeps the keyboard out of it: no buttons until the end
         with open(mov, 'w') as f:
             f.write('PS2XMOV 1\n99999999 0000\n')
-        env = dict(os.environ, PS2X_GS='gpu', PS2X_LANG='en', PS2X_DET_PACE='0', PS2X_MOVIE_PLAY=mov, PS2X_CTL=ctl,
+        env = dict(os.environ, PS2X_GS='gpu', PS2X_LANG=os.environ.get('PS2X_TAS_LANG', 'en'), PS2X_DET_PACE=os.environ.get('PS2X_TAS_PACE', '0'), PS2X_MOVIE_PLAY=mov, PS2X_CTL=ctl,
                    PS2X_HIDDEN='0' if show else '1',
                    PS2X_STATE_DIR=os.path.join(work, 'states'))
         self.log = open(os.path.join(work, 'boot.log'), 'w')
