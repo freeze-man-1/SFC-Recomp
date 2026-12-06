@@ -10,6 +10,9 @@ stage chapters 17-22) it reads, from JAPPACK/STAGE/STAGESTR.STR (the copy the ga
   SAF/020CCBB.SAF      WIN 0 rout / 1 defeat WINTARGETAI / 2 hold until WINCT; LOSE 0 all retreat / 2 CT limit
 and writes {"ch<C>-<B>": {x0, z0, rows, units, win, winTarget, winCT, lose, loseTarget, loseCT}} where rows are
 the cropped grid ('.' = not walkable, digit = height band) and units are [unit id, [[x, z, height], ...]].
+Spectral Tower maps go in too: "map0".."map9" are the ten layouts an ordinary floor picks from at random (stage
+02099LL), and "floor<N>" the boss floors (stage 02099BB is floor BB+1). In a layout, the party group (AITYPE 0) also
+holds the enemy slots (APTITUDE 2) the game fills when the floor starts; those come out as unit -1.
 With a page path it replaces the contents of <script id="maps" type="application/json">; without one it prints
 the JSON. A per-battle summary goes to stderr.
 """
@@ -29,12 +32,24 @@ def toks(b):
     return [x.decode('latin1').strip() for x in re.split(rb'[\r\n\x00]+', b) if x.strip()]
 
 
+TOWER_BOSS_FLOORS = [50, 55, 65, 75, 85, 95, 99, 100]
+
+
+def stages(last):
+    for ch in range(1, last + 1):
+        for bt in range(1, 6):
+            yield '020%02d%02d' % (ch, bt), 'ch%d-%d' % (ch, bt)
+    for n in range(10):
+        yield '02099%02d' % n, 'map%d' % n
+    for f in TOWER_BOSS_FLOORS:
+        yield '02099%02d' % (f - 1), 'floor%d' % f
+
+
 def build(disc, last):
     p = strpack.read(os.path.join(disc, 'JAPPACK', 'STAGE', 'STAGESTR.STR'))
     out, stats = {}, collections.Counter()
-    for ch in range(1, last + 1):
-        for bt in range(1, 6):
-            sid = '020%02d%02d' % (ch, bt)
+    for sid, key in stages(last):
+        if True:
             try:
                 mt = toks(p.get('\\RESOURCE\\STAGE\\MAPDATA\\%s.map' % sid))
             except KeyError:
@@ -45,17 +60,22 @@ def build(disc, last):
                     for a, b, h, m, ty in re.findall(r'\((-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)\)', x):
                         nodes[(int(a), int(b))] = (int(h), int(m), int(ty))
                         stats[('h', int(h))] += 1
-            groups, cur = [], None
+            groups, cur, apt = [], None, 0
             for x in toks(p.get('\\RESOURCE\\STAGE\\AIL\\%s.AIL' % sid)):
                 if x == '{':
-                    cur = {'unit': None, 'pos': []}
+                    cur = {'unit': None, 'pos': [], 'filled': []}
                 elif x == '}':
                     groups.append(cur)
+                    if cur['filled']:  # tower layout: enemy slots the floor fills at random
+                        groups.append({'unit': -1, 'pos': cur['filled']})
                 elif x.startswith('AITYPE:'):
                     cur['unit'] = int(x.split(':')[1])
+                elif x.startswith('APTITUDE:'):
+                    apt = int(x.split(':')[1])
                 elif x.startswith('POSITION:'):
                     X, Y, Z = [float(v) for v in x.split(':')[1].split()]
-                    cur['pos'].append([round(X / 10, 1), round(Z / 10, 1), round(Y)])
+                    q = [round(X / 10, 1), round(Z / 10, 1), round(Y)]
+                    (cur['filled'] if cur['unit'] == 0 and apt == 2 else cur['pos']).append(q)
             saf = {k.strip(): v.strip() for k, v in
                    (x.split(':', 1) for x in toks(p.get('\\RESOURCE\\STAGE\\SAF\\%s.SAF' % sid)) if ':' in x)}
             cells = [k for k, v in nodes.items() if v[1]] + [(int(q[0]), int(q[1])) for g in groups for q in g['pos']]
@@ -70,7 +90,7 @@ def build(disc, last):
                     h, m, _ = nodes.get((x, z), (0, 0, 0))
                     r += '.' if not m else str(min(h, 9))
                 rows.append(r)
-            out['ch%d-%d' % (ch, bt)] = {
+            out[key] = {
                 'x0': x0, 'z0': z0, 'rows': rows,
                 'units': [[g['unit'], [[round(q[0] - x0, 1), round(q[1] - z0, 1), q[2]] for q in g['pos']]]
                           for g in groups],
