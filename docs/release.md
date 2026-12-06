@@ -39,8 +39,9 @@ In the game:
 
 | Key | Does |
 |---|---|
-| F10, or the controller's Guide / PS button | options: window mode, resolution, vsync, picture shape, filtering, internal resolution, volume, keyboard and controller bindings, stick dead zone, language |
+| F10, or the controller's Guide / PS button | options: window mode, resolution, vsync, picture shape, filtering, internal resolution, volume, keyboard and controller bindings, stick dead zone, fast-forward, language |
 | F5 / F7 / F6 | save state / load state / next slot |
+| ` (left of 1) | fast-forward at 2x, 3x or 4x (hold the key, or set it to switch on and off in F10 > Game). The game drops to full speed while you hold a game button, so menus move as usual |
 | F1 | the runtime's debugger |
 
 Default keyboard controls: arrow keys = D-pad, X = Cross, C = Circle, Z = Square, V = Triangle, Q / E = L1 / R1,
