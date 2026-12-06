@@ -88,6 +88,33 @@ def main():
     desc = pack('AI/AIDESC.STR')
     chars = id_names(utf16(desc.get('\\RESOURCE\\AI\\AIDESC\\CHAR.ADF')))
     skills = id_names(utf16(desc.get('\\RESOURCE\\AI\\AIDESC\\SKILL.ADF')))
+    # SKILL.SDF: one record per special (ID = the skill's FX id): TYPE PHY / FIRE ... HOLY / HEAL, SPECIAL status
+    # (NONE, BLIND, POISON, SILENT, HEAVY, MORALE_*), MULTITARGET, RANGETYPE / RANGE / RANGELENGTH, DAMAGE (power),
+    # MINMORALE and MORALECOST. FindSkillRecord (0x13da68) reads the same 80 records at battle start.
+    sdf = {}
+    cur = None
+    for t in tokens(desc.get('\\RESOURCE\\AI\\AIDESC\\SKILL.SDF')):
+        if t == '{':
+            cur = {}
+        elif t == '}' and cur is not None:
+            if cur.get('ID'):
+                sdf[int(cur['ID'])] = cur
+            cur = None
+        elif cur is not None and ':' in t:
+            k, v = t.split(':', 1)
+            cur[k.strip()] = v.strip()
+
+    def skill_info(sid):
+        r = sdf.get(sid)
+        if not r:
+            return {}
+        num = lambda v: float(v.rstrip('f')) if '.' in v else int(v)  # noqa: E731
+        return {'type': r.get('TYPE', '').lower(), 'status': r.get('SPECIAL', 'NONE').lower(),
+                'power': num(r.get('DAMAGE', '0')), 'area': r.get('MULTITARGET', '0') == '1',  # 1: every unit in the shape (up to 10), 0: one
+                'shape': r.get('RANGETYPE', ''), 'range': num(r.get('RANGE', '0')),
+                'width': num(r.get('RANGELENGTH', '0')), 'morale_min': num(r.get('MINMORALE', '0')),
+                'morale_cost': num(r.get('MORALECOST', '0'))}
+
     abilities = {}
     for line in utf16(desc.get('\\RESOURCE\\AI\\AIDESC\\ABILITY.ADF')).split('\r\n'):
         m = re.match(r'ID:\s*(\d+)\s+(\S+)\s+(\S+)\s*(.*)', line)
@@ -159,7 +186,8 @@ def main():
             sid = int(r.get('SKILL%dFX' % n, '0'))
             if sid:
                 sja = skills.get(sid, ('?', ''))[0]
-                sk.append({'id': sid, 'name': en('skill name', sja), 'learn': int(r.get('SKILL%dLV' % n, '0'))})
+                sk.append(dict({'id': sid, 'name': en('skill name', sja), 'learn': int(r.get('SKILL%dLV' % n, '0'))},
+                               **skill_info(sid)))
         stats = {k: int(v) for k, v in r.items() if re.fullmatch(r'-?\d+', v) and not k.startswith(('SKILL', 'ATKFX'))}
         all_items.append({'id': i, 'kind': 'spirit', 'name': en('item name', item_names[i][0]) if i in item_names else 'Spirit %d' % i,
                           'ja': item_names[i][0] if i in item_names else '', 'desc': '', 'stats': stats,
@@ -189,8 +217,8 @@ def main():
             sid = int(r['SKILL%dFX' % i])
             if sid:
                 sja = skills.get(sid, ('?', ''))
-                u['skills'].append({'id': sid, 'name': en('skill name', sja[0]), 'ja': sja[0],
-                                    'learn': int(r['SKILL%dLV' % i])})
+                u['skills'].append(dict({'id': sid, 'name': en('skill name', sja[0]), 'ja': sja[0],
+                                         'learn': int(r['SKILL%dLV' % i])}, **skill_info(sid)))
         for i in (1, 2, 3, 4):
             aid = int(r['ABILITY%d' % i])
             if aid:
