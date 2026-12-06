@@ -70,6 +70,8 @@ def rule_for(domain, ctxt, ident):
             return Line(85, 'ShopTabs_Render 0x1CB370: 85 px tabs')
         if ident in (99, 100):
             return Line(66, 'YesNoWindow_Render 0x1D2EE8: 70 px buttons')
+        if ident == 36:
+            return Line(128, 'TowerScreen_DrawFloors 0x199AA8: replaces the floor range at x 80; 「name」 at x 215')
         if ident == 109:
             return Paras(216, 5, 'TowerScreen_Render 0x1997E0: 226x139 panel, text at 360,229')
         if 54 <= ident <= 63:
