@@ -77,6 +77,7 @@ Widths are font pixels; "lines" are screen lines after the game's breaking.
 | element, morale needed / cost | UI words 54-63, 64, 65 | same panel (0x1C7910): element in a 108 px box at +9; each morale label 6 px into a 147 px box at +133, value `--` at label +105 or a number right-aligned at the box end; the value is covered by a wider label | 100 px; 105 px |
 | ability name | abilities `ability name` | `StatusSkillBox_Render` 0x1C3E90: Status > SKILL, 2x2 grid at panel+9+col*115, rows 24 apart, 112x23 bars | 110 px (爆炎の申し子 is 126 in Japanese and overlaps too) |
 | tower hall names | ui `chapter name` 101-111 | 0x199AA8: floor range at x 80, 「name」 at x 215 in 260 px bars; the description panel starts at 355 | 98 px (plus the 21 px brackets) |
+| tower top row | UI word 36 (異次元) | 0x199AA8: drawn in place of the floor range at x 80, before the 「name」 at x 215 | 128 px |
 | tower description | UI word 109 | `TowerScreen_Render` 0x1997E0: paragraphs at 360,229 (maxW 5000) in a 226x139 panel | 216 px, 5 lines |
 | shop tabs | UI words 76-78 | `ShopTabs_Render` 0x1CB370: centred at 275 / 364 / 453 | 85 px |
 | Yes / No | UI words 99, 100 | `YesNoWindow_Render` 0x1D2EE8: centred at 295 / 379 in 70 px boxes | 66 px |
