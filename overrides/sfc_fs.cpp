@@ -1,6 +1,7 @@
 #include "sfc_fs.h"
 #include "sfc_audio.h"
 #include "runtime/ps2_savestate.h"
+#include "runtime/ps2_host_file.h"
 
 #include <algorithm>
 #include <cctype>
@@ -78,13 +79,9 @@ namespace sfc::fs
                 const uint64_t offset = static_cast<uint64_t>(first) * kSector;
                 if (offset >= file.size)
                     return true;
-                std::ifstream f(file.host, std::ios::binary);
-                if (!f)
-                    return false;
-                f.seekg(static_cast<std::streamoff>(offset));
                 const uint64_t want = std::min<uint64_t>(static_cast<uint64_t>(count) * kSector, file.size - offset);
-                f.read(reinterpret_cast<char *>(out), static_cast<std::streamsize>(want));
-                return static_cast<uint64_t>(f.gcount()) == want;
+                return ps2x::hostfile::readAt(file.host, offset, out, static_cast<size_t>(want)) ==
+                       static_cast<long long>(want);
             }
 
         private:

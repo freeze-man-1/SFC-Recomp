@@ -36,11 +36,12 @@ tools/web/headless_test.py --movies --secs 330 --shot-every 15 --press Enter@200
 
 On the page: **Choose disc folder…** (the extracted disc, the folder holding `SLPM_659.67`) copies the files into
 the browser's Origin Private File System once (they never leave the machine), then **Start**. URL parameters starting
-with `PS2X_` become environment variables (for example `?PS2X_GS_STATS=1`); `?gs=` picks the GS backend.
+with `PS2X_` become environment variables (for example `?PS2X_GS_STATS=1`); `?gs=` picks the GS backend: the GPU renderer
+(WebGL2, the default) or `?gs=cpu` for the CPU rasterizer.
 
 In the game: arrows move, Enter is START, **F10** opens the runtime's options menu (display, audio, controls, game;
-the gamepad's Guide button too), and `` ` `` fast-forwards. The web build always uses the CPU renderer, so the menu
-shows no renderer choice. "Restart now" saves the settings and reloads the page, which then starts the game again.
+the gamepad's Guide button too), and `` ` `` fast-forwards. The menu says which renderer is running; it is chosen by
+the page address, not in the menu. "Restart now" saves the settings and reloads the page, which then starts the game again.
 
 Saves: memory cards live in the browser at `/opfs/saves/mc0` and `mc1` (`PS2X_MC_DIR`, set by `web_main.cpp`), apart
 from the disc copy, so **Remove disc copy** keeps them. **Export saves (.zip)** downloads both cards as a zip
@@ -72,7 +73,7 @@ guarded so the native build behaves as before, except where noted):
 - `gs_cpu_backend.{h,cpp}`: the per-primitive texel region and the SSE4.1 bilinear blend (bit-identical; SSE4.1 is
   used natively too when the compiler targets it). `gs_local_memory_detail.h`: `lerpChannel` without `lround`.
 - The debug UI is on (`PS2X_WEB_DEBUG_UI=OFF` turns it off), for the F10 options menu. `host_sdl3_options.cpp`
-  shows no renderer choice on the web. In `ps2_settings.cpp`, `restartProcess` reloads the page instead of `execv`.
+  names the renderer instead of offering a choice on the web. In `ps2_settings.cpp`, `restartProcess` reloads the page instead of `execv`.
   `src/main.cpp` includes `ee_scheduler.h`, which the precompiled header provides in native builds.
 
 SDL3: `build_web.sh` copies `deps/fetchcontent/sdl3-src` to `PS2Recomp/out/web/sdl3-web-src` and turns the
@@ -87,8 +88,9 @@ builds without it.
 
 Build times on this machine (4 cores, `nice`, 3 jobs): full build 16–29 min (the game code dominates; FFmpeg adds a
 few minutes once); relink ~30 s at `-O1`. The output is a
-79 MB `.wasm` plus a 450 KB `.js`. `wasm-opt -O2` at link time ran for over 25 minutes on one core without finishing,
-so the link uses `-O1` (`PS2X_WEB_LINK_OPT=2` to try anyway); the code itself is compiled at `-O2`.
+79 MB `.wasm` plus a 450 KB `.js`. `wasm-opt -O2` at link time (`PS2X_WEB_LINK_OPT=2`) takes 34 minutes niced
+(one to one and a half cores, 1.6 GB, no progress output; it is not stuck) and gives a 76 MB `.wasm` instead of 84 MB.
+The default is still `-O1` for quick relinks; the code itself is compiled at `-O2`.
 
 ## Design choices
 
@@ -102,9 +104,10 @@ so the link uses `-O1` (`PS2X_WEB_LINK_OPT=2` to try anyway); the code itself is
   wasm SIMD128 (`-msimd128 -msse4.1`). The AVX2 requirement of the native release comes from compiler flags
   (`-march=x86-64-v3`, `/arch:AVX2`), not from the code; the one AVX2 intrinsic (`_mm_blend_epi32` in the VIF
   unpacker) has an SSE4.1 equivalent in the compat header.
-- **Display.** WebGL cannot share a context between threads, and the GPU GS backend renders on the game thread with a
-  context shared with the host's. The web build therefore uses the CPU GS rasterizer (`PS2X_GS=cpu`) and the host
-  only uploads each finished frame. The host thread never returns to the browser, so its WebGL context is proxied to
+- **Display.** WebGL cannot share a context between threads. The GPU GS backend's command thread therefore owns its
+  own WebGL2 context on an OffscreenCanvas and sends each displayed frame to the page as an `ImageBitmap`; the host
+  uploads the newest one (see [web-renderer-plan.md](web-renderer-plan.md), B2). With `?gs=cpu` the CPU rasterizer
+  runs instead and the host uploads its frames. The host thread never returns to the browser, so its WebGL context is proxied to
   the main thread with an offscreen back buffer (`-sOFFSCREEN_FRAMEBUFFER`) and each frame is committed explicitly.
 - **Disc files.** 3.0 GB (MOVIE 2.2 GB, JAPPACK 731 MB, RESOURCE 73 MB; the largest single file is 173 MB). Serving
   them over HTTP would both be slow and put the disc on a web server, so the page copies the player's own disc folder
@@ -137,8 +140,8 @@ runtime):
 
 | # | Item | What it takes | Estimate |
 | --- | --- | --- | --- |
-| 1 | **Speed / GPU GS.** The CPU GS rasterizer is the only GS on the web, and WebGL cannot share a context between the game thread and the host thread. Measured (see Speed): movies and 2D screens now run at full speed, but 3D scenes such as the title screen run at about a tenth of it. Fill rate is the limit, so only a GPU renderer will fix it. Plan: [web-renderer-plan.md](web-renderer-plan.md). | Either run the GPU GS backend's GL work on the host thread only (queue GS commands from the game thread and replay them on the context owner, as the old "shadow" mode did), or move the whole host into the game thread and drop the second context. Then accurate blending needs the dst-copy path (no framebuffer fetch, no texture barrier in WebGL2) and the sprite compositor (compute) stays off. Measure first: the CPU GS may be fast enough on a desktop browser. | 1–3 weeks |
-| 2 | **Proxied WebGL.** Every GL call from the host thread is proxied to the browser's main thread (`-sOFFSCREEN_FRAMEBUFFER`). Fine for one texture upload + one draw per frame; too slow for a GPU GS. | `-sOFFSCREENCANVAS_SUPPORT` with the canvas transferred to the rendering pthread, which then has to return to the browser event loop (or use `requestAnimationFrame` in the worker) to show frames — i.e. a host loop restructured around `emscripten_set_main_loop` on that thread. | 1 week (with #1) |
+| 1 | **Speed / GPU GS.** ~~The CPU GS rasterizer was the only GS on the web.~~ Done (B2 in [web-renderer-plan.md](web-renderer-plan.md)): the GPU backend runs on its own WebGL2 context on the GS command thread and posts frames to the page. Left: B3/B4 (accurate blending without framebuffer fetch, readback counts, checks against the CPU reference, speed in a real browser). | B3–B4 in the plan | 1–2 weeks |
+| 2 | **Proxied WebGL.** ~~Every GL call from the host thread is proxied to the main thread.~~ Solved for the GS: its context is owned by the GS thread and not proxied. Only the host's one upload and blit per frame stay proxied. | — | done |
 | 3 | **Movie speed and sound.** Movies decode and show (FFmpeg, single-threaded, no SIMD asm); how close to real time they run in a hardware-accelerated browser, and whether movie audio stays in sync, is not measured. | Measure in desktop Chrome; if slow, enable FFmpeg's threads (`--enable-pthreads`, needs the pthread pool sized for it). | 1–2 days |
 | 4 | **Floating point.** Wasm has no rounding modes or flush-to-zero: VU1 code that runs with round-toward-zero and FTZ/DAZ now runs with round-to-nearest, denormals kept. Last-bit differences in VU1 results (vertex positions, lighting); the EE side does not change the rounding mode. | Emulate RZ in the VU1 native programs and interpreter where it matters (`ps2x::vu1` float ops via integer fix-up after each op, as PCSX2's "clamping" code does), or accept the drift. Compare GS dumps against the native build to decide. | 2–5 days, or accept |
 | 5 | **Input.** Keyboard works (Enter = START opened the title menu). Gamepads are untested; SDL3's Emscripten joystick backend reads `navigator.getGamepads()`, which workers do not have, so they most likely do not work while SDL runs on a pthread. | Poll gamepads on the main thread and pass the state through shared memory (or `MAIN_THREAD_EM_ASM`) into the pad snapshot. | 1–2 days |
@@ -184,7 +187,8 @@ What changed:
 What is left: in 3D scenes the game thread is 100% busy in the rasterizer (`WritePixel` ~26–35%, `SampleTexture`
 ~25–30%, `DrawTriangle` ~20%). The title screen draws large textured triangles with heavy overdraw into a 16-bit
 frame. A multi-threaded or span-based CPU rasterizer might give 2–4x on four cores; full speed needs the GPU
-renderer (item 1). The browser's main thread spends ~25–55% in `getParameter` calls, from `blitOffscreenFramebuffer`
+renderer (item 1), which is now the web default: in the same headless Chromium the title screen runs at 24–34
+vblank/s with it, against ~5.5 here (SwiftShader renders on the CPU too; a real GPU should do better). The browser's main thread spends ~25–55% in `getParameter` calls, from `blitOffscreenFramebuffer`
 saving GL state at each `emscripten_webgl_commit_frame`. That is SwiftShader's cost on the presenting side and
 does not slow the game thread. It may be much smaller with a real GPU, which has not been measured.
 

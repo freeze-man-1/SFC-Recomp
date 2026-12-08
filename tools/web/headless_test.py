@@ -66,6 +66,8 @@ def main():
     ap.add_argument("--query", default="")
     ap.add_argument("--movies", action="store_true", help="copy MOVIE/ too (2.2 GB)")
     ap.add_argument("--start-delay", type=float, default=5, help="seconds after page load before Start")
+    ap.add_argument("--eval", default="", help="JavaScript to run (awaited) on the page before Start")
+    ap.add_argument("--eval-end", default="", help="JavaScript to run (awaited) on the page at the end; its result is printed")
     ap.add_argument("--press", default="", help="key presses 'Key@sec,...' (DOM key codes, e.g. Enter@60, F10@70, ArrowDown@72)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -98,6 +100,8 @@ def main():
                 time.sleep(2)
             print(cdp.eval("document.getElementById('status').textContent"), flush=True)
         time.sleep(max(0.0, a.start_delay - 2))
+        if a.eval:
+            print("eval:", cdp.eval(a.eval), flush=True)
         cdp.eval("document.getElementById('start').click()")
         presses = []
         for item in filter(None, a.press.split(",")):
@@ -123,6 +127,8 @@ def main():
                 png = cdp.call("Page.captureScreenshot", format="png")["data"]
                 with open(os.path.join(a.out, f"shot_{int(el):04d}.png"), "wb") as f:
                     f.write(base64.b64decode(png))
+        if a.eval_end:
+            print("eval-end:", cdp.eval(a.eval_end), flush=True)
         log = cdp.eval("document.getElementById('log').textContent")
         with open(os.path.join(a.out, "page.log"), "w") as f:
             f.write(log or "")

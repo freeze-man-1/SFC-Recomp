@@ -11,6 +11,7 @@
 #include "runtime/ps2_memory.h"
 #include "runtime/ps2_movie.h"
 #include "runtime/ps2_savestate.h"
+#include "runtime/ps2_host_file.h"
 
 #include <algorithm>
 #include <atomic>
@@ -64,11 +65,13 @@ namespace
                 c = '/';
         while (!rel.empty() && rel[0] == '/')
             rel.erase(0, 1);
-        std::ifstream f(PS2Runtime::getIoPaths().cdRoot / rel, std::ios::binary);
-        if (!f)
+        const std::filesystem::path file = PS2Runtime::getIoPaths().cdRoot / rel;
+        std::error_code ec;
+        const uint64_t size = std::filesystem::file_size(file, ec);
+        if (ec)
             return false;
-        out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-        return true;
+        out.resize(static_cast<size_t>(size));
+        return ps2x::hostfile::readAt(file, 0, out.data(), out.size()) == static_cast<long long>(size);
     }
 
     // Deterministic runs (ps2_movie.h): the engine is rendered on the EE thread, a fixed number of frames per vertical

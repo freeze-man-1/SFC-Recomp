@@ -22,7 +22,16 @@
   button:disabled { opacity: .5; cursor: default; }
   #status { font-variant-numeric: tabular-nums; }
   .err { color: var(--err); }
-  canvas { display: block; width: 100%; max-width: 960px; aspect-ratio: 4 / 3; background: #000; margin-top: 12px; outline: none; }
+  /* #screen shows the GPU renderer's frames (ps2xFrame); #canvas (SDL) lies on top: the debug UI on transparent
+     pixels with the GPU renderer, the whole picture with the CPU one. */
+  #stage { position: relative; width: 100%; max-width: 960px; margin-top: 12px; background: #000; }
+  #stage:fullscreen { max-width: none; width: 100vw; height: 100vh; }
+  #canvas { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; background: transparent; outline: none; }
+  #screen { position: absolute; display: none; pointer-events: none; }
+  #screen.sharp { image-rendering: pixelated; }
+  /* The frame-rate counter (Options > Show frame rate), drawn here rather than by the game's overlay. */
+  #fps { position: absolute; left: 8px; top: 8px; display: none; pointer-events: none; padding: 4px 8px;
+         border-radius: 4px; background: rgba(0, 0, 0, 0.55); color: #fff; font: 16px/1.2 ui-monospace, monospace; white-space: pre; }
   pre#log { height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px;
             font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; margin-top: 12px; }
   input[type=file] { display: none; }
@@ -54,7 +63,17 @@
     menu, ` (left of 1) fast-forwards. Import while the game is stopped (reload the page first): a folder can be a
     native <code>mc0</code> folder or one save folder such as <code>BISLPM-65967SAVEFILE</code>.</p>
   <div id="status">Checking storage…</div>
-  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="stage">
+    <canvas id="screen"></canvas>
+    <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="fps"></div>
+  </div>
+  <div class="row" style="margin-top: 12px">
+    <button id="copyPerf" title="The last 120 speed lines: [perf], [web:frames], [web:speed] and, with ?PS2X_GS_STATS=1, [gs:gpu:*]">Copy speed lines</button>
+    <button id="copyLog">Copy whole log</button>
+    <button id="pauseLog">Pause log</button>
+    <span id="copied"></span>
+  </div>
   <pre id="log"></pre>
 </main>
 <script>
@@ -65,14 +84,52 @@ const startBtn = document.getElementById("start");
 const ELF = "SLPM_659.67";
 let logLines = [];
 const logHead = [];
+let perfLines = [];
+let logPaused = false;
+function logText() {
+  return logHead.join("\n") + (logLines.length ? "\n[…]\n" + logLines.slice(-1500).join("\n") : "");
+}
 function log(text, isErr) {
   // The first 300 lines (boot) are kept, then the latest 1500.
   if (logHead.length < 300) logHead.push(text);
   else { logLines.push(text); if (logLines.length > 2000) logLines = logLines.slice(-1500); }
-  logEl.textContent = logHead.join("\n") + (logLines.length ? "\n[…]\n" + logLines.slice(-1500).join("\n") : "");
-  logEl.scrollTop = logEl.scrollHeight;
+  if (/^\[(perf|web:frames|web:speed|gs:gpu:stats|gs:gpu:time|gs:gpu:auth)\]/.test(text)) { perfLines.push(text); if (perfLines.length > 240) perfLines = perfLines.slice(-120); }
+  // Redraw the box at most 4 times a second: rebuilding ~1800 lines per printed line kept the page's main thread
+  // busy enough to delay frames (and, with the speed log on, the threads printing).
+  if (!logPaused && !logTimer) logTimer = setTimeout(showLog, 250);
   (isErr ? console.warn : console.log)(text);
 }
+let logTimer = 0;
+function showLog() {
+  logTimer = 0;
+  if (logPaused) return;
+  logEl.textContent = logText();
+  logEl.scrollTop = logEl.scrollHeight;
+}
+// Copy buttons: the log scrolls too fast to select text in while the game runs.
+async function copyText(text, what) {
+  const note = document.getElementById("copied");
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  note.textContent = `Copied ${what} (${text.split("\n").length} lines).`;
+  setTimeout(() => { note.textContent = ""; }, 4000);
+}
+document.getElementById("copyPerf").addEventListener("click",
+  () => copyText(perfLines.slice(-120).join("\n") || "(no speed lines yet: add ?PS2X_PERF_LOG=1 to the address)", "the speed lines"));
+document.getElementById("copyLog").addEventListener("click", () => copyText(logText(), "the log"));
+document.getElementById("pauseLog").addEventListener("click", e => {
+  logPaused = !logPaused;
+  e.target.textContent = logPaused ? "Resume log" : "Pause log";
+  if (!logPaused) { logEl.textContent = logText(); logEl.scrollTop = logEl.scrollHeight; }
+});
 function setStatus(text, isErr) { statusEl.textContent = text; statusEl.className = isErr ? "err" : ""; }
 const mb = n => (n / 1048576).toFixed(1) + " MB";
 
@@ -298,6 +355,36 @@ document.getElementById("importDir").addEventListener("change", async ev => {
   } catch (e) { setStatus("Import failed: " + e.message, true); }
 });
 
+// The GPU renderer's picture: a canvas under SDL's, placed where the host would have drawn it.
+const stage = document.getElementById("stage");
+const screenEl = document.getElementById("screen");
+const sdlCanvas = document.getElementById("canvas");
+const screenCtx = screenEl.getContext("bitmaprenderer");
+// Frames are shown one per display refresh (requestAnimationFrame), oldest first, so none is replaced unseen.
+const frameQueue = [];
+let framePump = false;
+function showQueuedFrame() {
+  framePump = false;
+  const f = frameQueue.shift();
+  if (!f) return;
+  screenCtx.transferFromImageBitmap(f[0]);
+  // The GS thread sends at most two frames ahead of the ones shown (gs_gpu_backend.cpp postFrameToPage).
+  if (f[1]) Atomics.sub(Module.HEAP32, f[1] >> 2, 1);
+  if (frameQueue.length) { framePump = true; requestAnimationFrame(showQueuedFrame); }
+}
+let screenPlace = null;
+function placeScreen() {
+  if (!screenPlace) return;
+  const c = sdlCanvas.getBoundingClientRect(), st = stage.getBoundingClientRect();
+  const [x, y, w, h] = screenPlace;
+  Object.assign(screenEl.style, { display: "block", left: (c.left - st.left + x * c.width) + "px",
+    top: (c.top - st.top + y * c.height) + "px", width: (w * c.width) + "px", height: (h * c.height) + "px" });
+}
+new ResizeObserver(placeScreen).observe(sdlCanvas);
+document.addEventListener("fullscreenchange", () => requestAnimationFrame(placeScreen));
+// SDL asks for fullscreen on its canvas; take the stage instead so the picture under it comes along.
+sdlCanvas.requestFullscreen = (...a) => stage.requestFullscreen(...a);
+
 startBtn.addEventListener("click", () => {
   startBtn.disabled = true;
   running = true;
@@ -309,13 +396,42 @@ startBtn.addEventListener("click", () => {
     print: t => log(t),
     printErr: t => log(t, true),
     preRun: [() => {
-      // WebGL has no shared contexts, so the GS runs on the CPU rasterizer and the host only uploads frames.
-      Module.ENV.PS2X_GS = params.get("gs") || "cpu";
+      // The GPU renderer draws on its own WebGL2 context on the GS thread and posts each frame here
+      // (ps2xFrame below); ?gs=cpu uses the CPU rasterizer instead. Without OffscreenCanvas the runtime falls back
+      // to the CPU rasterizer by itself.
+      Module.ENV.PS2X_GS = params.get("gs") || "gpu";
       for (const [k, v] of params) if (k.startsWith("PS2X_")) Module.ENV[k] = v;
     }],
     onAbort: what => setStatus("Stopped: " + what, true),
+    // Frames from the GPU renderer's GS thread (gs_gpu_backend.cpp postFrameToPage), queued and shown one per
+    // display refresh (showQueuedFrame), with no GL call and no copy. ?PS2X_PERF_LOG=1 logs how many arrive per
+    // second.
+    ps2xCounts: { arrived: 0 },
+    ps2xFrame: (bmp, inFlight) => {
+      Module.ps2xCounts.arrived++;
+      frameQueue.push([bmp, inFlight]);
+      if (!framePump) { framePump = true; requestAnimationFrame(showQueuedFrame); }
+    },
+    // Where the picture goes, as fractions of #canvas, and whether it is smoothed (host_sdl3.cpp presentTexture).
+    ps2xFps: (show, fps, speed) => {
+      const el = document.getElementById("fps");
+      el.style.display = show ? "block" : "none";
+      el.textContent = fps < 0 ? "-- FPS" : `${Math.round(fps)} FPS  ${Math.round(speed)}%`;
+    },
+    ps2xPlaceScreen: (x, y, w, h, smooth) => {
+      screenPlace = [x, y, w, h];
+      screenEl.classList.toggle("sharp", !smooth);
+      placeScreen();
+    },
     setStatus: t => { if (t) setStatus(t); },
   };
+  if (params.get("PS2X_PERF_LOG")) {
+    setInterval(() => {
+      const c = Module.ps2xCounts;
+      if (c.arrived) log(`[web:frames] ${c.arrived}/s`);
+      c.arrived = 0;
+    }, 1000);
+  }
   const s = document.createElement("script");
   s.src = "ps2EntryRunner.js";
   document.body.appendChild(s);

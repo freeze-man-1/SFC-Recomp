@@ -26,12 +26,16 @@ CFLAGS="$SIMD -pthread -fwasm-exceptions -O2 -g0 -DNDEBUG -include $ROOT/tools/w
 
 # Link: main() on a pthread (the runtime's host loop blocks), the GL context proxied to the browser's main thread
 # (the host thread never returns to the browser, so it renders to an offscreen back buffer and commits each frame),
+# The GPU renderer's GS thread owns its own WebGL2 context on an OffscreenCanvas (OFFSCREENCANVAS_SUPPORT lets a
+# pthread's canvas lookup find it; OFFSCREENCANVASES_TO_PTHREAD="", set in ps2xRuntime's CMakeLists.txt because the quotes don't survive
+# separate_arguments, keeps #canvas on the page for SDL's proxied context). See docs/web-renderer-plan.md.
 # WASMFS so the OPFS backend can hold the disc, native wasm exceptions (the EE scheduler transfers with throw).
 LDFLAGS="-pthread -fwasm-exceptions -O${PS2X_WEB_LINK_OPT:-1} \
  -sPROXY_TO_PTHREAD=1 -sPTHREAD_POOL_SIZE=12 -sDEFAULT_PTHREAD_STACK_SIZE=8MB -sSTACK_SIZE=16MB \
  -sINITIAL_MEMORY=1024MB -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB \
  -sWASMFS=1 -sFORCE_FILESYSTEM=1 \
  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1 -sOFFSCREEN_FRAMEBUFFER=1 -sGL_ENABLE_GET_PROC_ADDRESS=1 \
+ -sOFFSCREENCANVAS_SUPPORT=1 \
  -sENVIRONMENT=web,worker -sEXIT_RUNTIME=0 -sASSERTIONS=${PS2X_WEB_ASSERTIONS:-0} --profiling-funcs \
  -sEXPORTED_RUNTIME_METHODS=ENV -sINVOKE_RUN=1"
 
@@ -68,6 +72,23 @@ open(path, "w").write(src)
 print("patched", len(names), "callback registrations")
 PY
     touch "$dst/.ps2x-web-patched-callbacks"
+  fi
+  # With OFFSCREENCANVAS_SUPPORT, Emscripten no longer gives a proxied context an offscreen back buffer by itself.
+  # Without one, every proxied GL call is its own task on the main thread and the page could show half-drawn
+  # frames; with one, host_sdl3.cpp's emscripten_webgl_commit_frame() shows whole frames.
+  if [[ ! -f "$dst/.ps2x-web-patched-backbuffer" ]]; then
+    python3 - "$dst/src/video/emscripten/SDL_emscriptenopengles.c" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path).read()
+anchor = "    attribs.antialias = _this->gl_config.multisamplebuffers == 1;\n"
+assert anchor in src, "antialias line not found"
+src = src.replace(anchor, anchor + "    attribs.renderViaOffscreenBackBuffer = 1; /* ps2x web, see tools/web/build_web.sh */\n"
+                                   "    attribs.preserveDrawingBuffer = 1;\n", 1)
+open(path, "w").write(src)
+print("patched the WebGL back buffer")
+PY
+    touch "$dst/.ps2x-web-patched-backbuffer"
   fi
   FC_ARGS+=("-DFETCHCONTENT_SOURCE_DIR_SDL3=$dst")
 }
