@@ -226,6 +226,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: sfc-recomp-*  # the bundles only, not the ffmpeg-wasm job's folder
           merge-multiple: true
       - uses: softprops/action-gh-release@v3
         with:
