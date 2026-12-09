@@ -52,6 +52,12 @@
     <button id="wipe">Remove disc copy</button>
   </div>
   <div class="row">
+    <span>Language:</span>
+    <label class="btn" for="pickLang" title="A language the launcher built from a pack: the folder named after the language (for example lang/en), holding build/ and language.ini">Import language folder…</label>
+    <input id="pickLang" type="file" webkitdirectory multiple>
+    <span id="langNote" class="note"></span>
+  </div>
+  <div class="row">
     <span>Saves:</span>
     <button id="exportSaves">Export saves (.zip)</button>
     <label class="btn" for="importZip">Import .zip…</label>
@@ -226,10 +232,91 @@ document.getElementById("pick").addEventListener("change", async (ev) => {
       done += want;
       setStatus(`Copying ${e.path} — ${mb(done)} / ${mb(total)}`);
     }
+    await copyLanguagesFromServer();
+    await showLanguages();
     btn.disabled = false;
     await refresh();
   };
 })();
+
+// ---- Languages: /opfs/lang/<code>/build (PS2X_LANG_DIR, set by web_main.cpp), built by the launcher from a pack on
+// this computer. The page copies them from the launcher's server (serve.py --lang) or from a chosen folder; the
+// language to start in goes to /opfs/lang/settings.ini (the in-game options' choice, once made, comes first).
+async function langDir(create) {
+  const root = await navigator.storage.getDirectory();
+  return root.getDirectoryHandle("lang", { create });
+}
+async function putFile(root, path, size, body) {
+  const parts = path.split("/");
+  let dir = root;
+  for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
+  const handle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+  if ((await handle.getFile()).size === size) return;
+  const b = await body();
+  if (b instanceof ReadableStream) await b.pipeTo(await handle.createWritable());
+  else { const w = await handle.createWritable(); await w.write(b); await w.close(); }
+}
+async function chooseLanguage(code) {
+  const root = await langDir(true);
+  const handle = await root.getFileHandle("settings.ini", { create: true });
+  const w = await handle.createWritable();
+  await w.write(`# written by the web page: the language the game starts in\nlanguage = ${code}\n`);
+  await w.close();
+}
+async function showLanguages() {
+  const note = document.getElementById("langNote");
+  try {
+    const root = await langDir(false);
+    const codes = [];
+    for await (const [name, h] of root.entries()) if (h.kind === "directory" && name !== "ja") codes.push(name);
+    let current = "ja";
+    try {
+      const text = await (await (await root.getFileHandle("settings.ini")).getFile()).text();
+      current = (text.match(/^\s*language\s*=\s*(\S+)/m) || [])[1] || "ja";
+    } catch (e) {}
+    note.textContent = codes.length ? `installed: ${codes.join(", ")}; starts in ${current} (change it in F10 > Game, then reload)`
+                                    : "none installed (Japanese)";
+  } catch (e) { note.textContent = "none installed (Japanese)"; }
+}
+async function copyLanguagesFromServer() {
+  const r = await fetch("lang-manifest.json").catch(() => null);
+  if (!r || !r.ok) return;
+  const m = await r.json();
+  const root = await langDir(true);
+  const total = m.files.reduce((n, e) => n + e.size, 0);
+  let done = 0;
+  for (const e of m.files) {
+    await putFile(root, e.path, e.size,
+                  async () => (await fetch("lang/" + e.path.split("/").map(encodeURIComponent).join("/"))).body);
+    done += e.size;
+    setStatus(`Copying language ${e.path} — ${mb(done)} / ${mb(total)}`);
+  }
+  await chooseLanguage(m.language);
+}
+document.getElementById("pickLang").addEventListener("change", async (ev) => {
+  const files = [...ev.target.files];
+  if (!files.length) return;
+  // "<chosen folder>/build/..." and "<chosen folder>/language.ini"; the folder's name is the language code.
+  const code = files[0].webkitRelativePath.split("/")[0];
+  const rel = f => f.webkitRelativePath.split("/").slice(1).join("/");
+  const todo = files.filter(f => rel(f).startsWith("build/") || rel(f) === "language.ini");
+  if (!/^[A-Za-z0-9_-]+$/.test(code) || !todo.some(f => rel(f).startsWith("build/"))) {
+    setStatus("Choose a language folder the launcher built (it holds build/ and language.ini), for example lang/en.", true);
+    return;
+  }
+  const root = await langDir(true);
+  const total = todo.reduce((n, f) => n + f.size, 0);
+  let done = 0;
+  for (const f of todo) {
+    await putFile(root, `${code}/${rel(f)}`, f.size, async () => f.stream());
+    done += f.size;
+    setStatus(`Copying language ${code}/${rel(f)} — ${mb(done)} / ${mb(total)}`);
+  }
+  await chooseLanguage(code);
+  await showLanguages();
+  await refresh();
+});
+showLanguages();
 
 document.getElementById("wipe").addEventListener("click", async () => {
   const root = await navigator.storage.getDirectory();

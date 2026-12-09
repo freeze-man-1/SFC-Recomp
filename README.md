@@ -79,6 +79,9 @@ no copy to play online, and there never will be one: the build contains code mad
 3. Press **Play in browser**. The first time, press **Copy from local server** on the page, then **Start**. The
    game's files are copied into the browser's private storage, so later starts are quick. Tick **no movies** first
    to store about 0.8 GB instead of 3 GB: each movie is replaced by a single black frame and the game carries on.
+   The language chosen in the launcher (step 3) is copied along, and the game starts in it. After choosing another
+   one, press **Copy from local server** again. Without the launcher, **Import language folder…** takes a language
+   folder the launcher built (for example `lang/en`).
 
 On Windows the web build also needs Git for Windows (for its `bash`), and the movies are skipped there for now. From
 a terminal, the same steps are `sfc-launcher --make-web` (add `--install-emscripten` to download it), then

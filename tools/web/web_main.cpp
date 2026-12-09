@@ -87,6 +87,10 @@ int main(int argc, char *argv[])
     mkdir("/opfs/saves", 0777);
     setenv("PS2X_MC_DIR", "/opfs/saves/mc0", 0);
     setenv("HOME", "/opfs", 1);
+    // Translations the page copied in (lang/<code>/build, from the launcher's server or "Import language folder"):
+    // the game and the options' language list look here.
+    mkdir("/opfs/lang", 0777);
+    setenv("PS2X_LANG_DIR", "/opfs/lang", 0);
 
     struct stat st{};
     const char *elf = argc >= 2 ? argv[1] : "/opfs/disc/SLPM_659.67";

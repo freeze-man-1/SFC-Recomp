@@ -232,6 +232,7 @@ namespace
         bool webAskBuild = false;   // "Make a web version?" is open
         bool webAskEmsdk = false;   // "Download Emscripten?" is open
         SDL_Process *webServer = nullptr; // tools/web/serve.py on 127.0.0.1, while the launcher is open
+        std::string webServerLanguage;    // the language it offers
         std::string webError;
         char packUrl[512] = "";
         std::string removeCode; // language waiting for "Remove?" to be confirmed
@@ -607,6 +608,8 @@ namespace
     void playInBrowser(App &app)
     {
         app.webError.clear();
+        if (app.webServer && app.webServerLanguage != settings().get("game.language", "ja"))
+            stopWebServer(app); // offer the language chosen since
         if (app.webServer)
         {
             int code = 0;
@@ -624,8 +627,10 @@ namespace
                 app.webError = "Python 3 was not found.";
                 return;
             }
+            // The language chosen in step 3 goes along: the page copies its build with the disc and starts in it.
             args.insert(args.end(), {pathToUtf8(app.root / "tools" / "web" / "serve.py"), "--port", std::to_string(kWebPort),
-                                     "--disc", pathToUtf8(discDir())});
+                                     "--disc", pathToUtf8(discDir()), "--lang", pathToUtf8(langDir()),
+                                     "--language", settings().get("game.language", "ja")});
             std::vector<const char *> argv;
             for (const auto &a : args)
                 argv.push_back(a.c_str());
@@ -637,6 +642,7 @@ namespace
             SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
             app.webServer = SDL_CreateProcessWithProperties(props);
             SDL_DestroyProperties(props);
+            app.webServerLanguage = settings().get("game.language", "ja");
             if (!app.webServer)
             {
                 app.webError = std::string("Could not start the local web server: ") + SDL_GetError();
@@ -742,8 +748,9 @@ namespace
                 ImGui::SameLine();
                 if (ImGui::Button("Stop web server"))
                     stopWebServer(app);
-                note("The first time, press \"Copy from local server\" on the page, then Start. The game's files are "
-                     "copied into the browser's own storage on this computer. The server stops when the launcher closes.");
+                note("The first time, press \"Copy from local server\" on the page, then Start. The game's files and the "
+                     "language chosen in step 3 are copied into the browser's own storage on this computer (press it "
+                     "again after changing the language). The server stops when the launcher closes.");
             }
         }
         if (!app.webError.empty())

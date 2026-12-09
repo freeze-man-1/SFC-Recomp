@@ -13,7 +13,16 @@ under `PS2Recomp/out/web/` may be committed.
 ## How to build and run
 
 Players: the launcher does all of this (**5. Web version**, `tools/web/make_web.py`): it finds or downloads
-Emscripten, runs `build_web.sh`, and starts `serve.py --disc` on 127.0.0.1 when **Play in browser** is pressed.
+Emscripten, runs `build_web.sh`, and starts `serve.py --disc DISC --lang LANGDIR --language CODE` on 127.0.0.1 when
+**Play in browser** is pressed (restarting it when the language changed).
+
+Languages: a pack is built against the disc on the desktop (Pillow redraws the menu words), so the browser only gets
+the result. `serve.py --lang` offers the chosen language's `<code>/build` and `language.ini`, plus `ja` (sharp
+Japanese letters), at `/lang/` with `/lang-manifest.json`, and nothing else from that folder (no `.po`). **Copy from
+local server** copies them to OPFS `lang/` after the disc and writes `lang/settings.ini` (`language = <code>`);
+**Import language folder…** does the same from a picked `lang/<code>` folder. `web_main.cpp` sets
+`PS2X_LANG_DIR=/opfs/lang`, so the game and the options' language list (F10 > Game) find them; a choice made there
+comes first. Tested in Chrome with English: 194 MB copied, the camp menu in English at 59 fps.
 
 Requirements: Emscripten (tested with the Debian/Ubuntu `emscripten` package, 3.1.69), CMake 3.21+, and a source
 tree prepared by `tools/setup/build_game.py` or `tools/regen.sh` (the recompiled code placed in
