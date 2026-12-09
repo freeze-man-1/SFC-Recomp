@@ -405,6 +405,161 @@ Chrome with a real GPU, the world map and a battle.
   `nanosleep` busy-waits on the clock (`_emscripten_get_now` 30-50% of the game thread), taking a core from the browser.
   It now waits on `m_doneCv`, which the GS thread signals at every 1 MB it consumes while a producer waits.
 - **`PS2X_GS_TEXMB` / `PS2X_GS_TEXN`** set the texture cache budget (MB) and entry limit for experiments.
+- **Slow start in new scenes is Chrome compiling the 83 MB wasm.** V8 first runs functions as quickly compiled
+  baseline code and re-optimises hot ones in the background, which competes with the game on 4 cores. Windowed
+  castle runs from boot (2026-12-07, 150 s each): with the wasm code cache moved aside the first 30 s averaged
+  94/100/94% speed with 6 slow seconds; with Chrome's code cache warm 99/100/100% with 1. After that the runs
+  match (55.1 vs 55.7 fps average). `--js-flags=--no-wasm-dynamic-tiering` was worse (56 slow seconds, 53.9 fps):
+  functions are then compiled fully on first call, which stalls new scenes. Chrome's code cache already works with
+  `serve.py`'s `no-cache` + `Last-Modified` (revalidation), so the slow start is a first-visit cost per build and
+  per origin (8642/8643/8644 each count as new).
+- **Castle floor "tearing" when the camera pans: picture equal, pacing not.** Frames of the patterned raised floor
+  (native frame dump vs a windowed screencast of 8644) look the same: same filtering, no torn or shifted lines. The
+  game itself draws only 44-55 new frames/s in parts of that scene on native too (`[perf] fps` vs `shown` at 100%
+  speed). The user checked a video of real hardware: the floor looks the same there, so that part is the game. The web adds its own unevenness: `ps2xFrame` shows each frame as it arrives, so the game's 60 Hz and the
+  monitor's refresh beat; counted per `requestAnimationFrame`, 1-5% of refreshes got no new frame and 1-3% got two
+  (one never seen), 2026-12-07. Fixed: `index.html` queues the bitmaps and shows one per refresh
+  (`showQueuedFrame`; the in-flight counter is released when a frame is shown). Castle again on 8642: no refresh
+  showed two frames (0 of ~5400), refreshes without a new frame 0-4% (the game's own 58.8 frames/s). Also: native
+  settings had fog quality Low (`PS2X_GS_LAYER_DITHER=0`); the web default is on.
+- **Shader blending costs nothing here: the game never uses it** (2026-12-08, merged 8644 build on 8642, windowed).
+  `PS2X_GS_STATS=1` counts 0 accurate (shader-blended) draws in the first battle from boot on, facing the enemies
+  and during an attack's death effect; ~114 draws per frame. `PS2X_GS_ACCURATE=0` gave the same fps (facing the
+  enemies 55.9 / 56.0 on, 56.0 / 56.4 off) and the same pictures. `PS2X_GS_STATS=1` itself costs ~14 fps on the web.
+- **Profile after the adaptive latch (2026-12-08, windowed, camera turning, profiler on 70-110 s).** Busy share of
+  each thread (the rest is waiting): VU1 thread ~61% (`skinPersp` 24, `plainPersp` 10, `processVIF1Segments` 7,
+  `unpackPlain` 4, `GsCommandThread::put` 3, the run vector 2, futex wakes 1.4, `findAuto` 0.9); GS thread ~60%
+  (`gsDecodePacked` 8, `recordRun` 6, `readPixels` 5, `WriteRowCT32` 5, `textureForEntry` 4, `bufferData` 3);
+  game thread ~49% (`appendSegments` 4, `walkVif1` 2.6, game code spread thin). The VU programs stay the largest
+  single cost, and the slow frames are those where the VU1 thread has 20-50 ms of work.
+- **CLUT loads read a frame-buffer tile back from GL (fixed).** All of the GS thread's `readPixels` came from
+  `LoadClut`: `PS2X_GS_STATS=1` showed ~14 writebacks/s of cause `clut` in the battle on the web (8 Mpx in 90 s,
+  ~55 ms/s of the GS thread, each one a `flushGpu` + synchronous read). The game keeps its CLUTs at cbp 16380 (the
+  last page, 511). `markRect()` adds the next page for an unaligned base, which wrapped to page 0, the start of the
+  640x512 frame buffer, so every CLUT load found GL-dirty tile (0,0) and read it back. `LoadClut` now uses
+  `markRectExact()` (written earlier for the same wrap on uploads). After: no `clut` writebacks; GS thread idle
+  40/41/41% vs 36-40%; fps unchanged (54.1 / 56.2 / 55.6, speed 100%), since the GS thread is not the limit.
+  Native from a state loaded at boot never had them (tile (0,0) was not GL-dirty there); native after the change:
+  60 fps, 0 of 438 dumped frames unlike both neighbours.
+- **What a late frame is made of (2026-12-08; decided against splitting VU1 programs over two threads).**
+  `PS2X_FRAME_TRACE=1`, windowed battle, camera turning, 70 s: 255 of 4195 vertical blanks came more than 20 ms
+  after the one before. A run of late blanks starts with the game thread busy 28-29 ms in one blank (normally
+  8-9) while the VU1 thread does ~1 ms: the game builds a heavy frame and hands it over at the end. The VU1 thread
+  then needs 34-45 ms for it, while the game thread stays at ~26 ms per blank for a few more. The game thread barely
+  waits for the VU1 thread there (`PS2X_VU1_THREAD_STATS=1`: a few ms per 2 s, `hle` waits), so its time is its
+  own work. Such a frame needs ~28 ms on the game thread and ~40 ms on the VU1 thread; running VU1 programs on two
+  threads would only bring the second to ~20-25 ms and would add CPU load when all four cores are already busy, so
+  it was not built. Slicing the CPU profile by time: in game-thread runs over 20 ms without a wait, the same
+  RenderWare and game functions run longer (plus a burst of `FUN_0016c650` and its callers, 5.5% vs 0.2%), and
+  ~46% of the game thread's busy time is runtime code: copying DMA chains into the batch (`appendSegments` 8.4%,
+  the vector's zero fill 2.6%), `walkVif1` 5%, `checkpointDue` 4%, `advanceEeTimers` 2-6%, `writeIORegister` 2%.
+- **Batch bytes grow without a zero fill** (`vu1thread::Batch::bytes` uses `NoInitAllocator`; `appendSegments`
+  copies 8- and 16-byte pieces inline). The fill is gone from the profile, `appendSegments` stays ~9% (it reads
+  ~330 MB/s of guest memory). Web, three runs: 56.0 / 54.8 / 54.3 fps, speed 100%: within the noise. Native:
+  0 of 413 dumped frames unlike both neighbours.
+- **Game code speed on the web: the entry switch is not the problem (tried 2026-12-08, reverted).** Game code is
+  ~55% of the game thread's busy time and spread thin (hottest: `native_FUN_0026d7b8` 5.7%, `002998c8` 3.8%,
+  `002685b0` 3.3%). Every lifted function starts with `switch (entry)` over all of its instruction addresses (from
+  the recompiler's `switch (ctx->pc)`), so a thread switch can resume anywhere; in wasm that makes the control flow
+  irreducible. Cutting `0026d7b8`'s switch from 350 cases to the 56 it can really be resumed at (start, return
+  addresses, delay-slot entries, pcs left at exits) halved the function's wasm and cut its `local.set`/`tee` from
+  9196 to 1855. Test build with every lifted switch cut that way (151k cases -> 77k; the 169 functions with an
+  indirect jump kept all; any other entry logged and started at the top, as `default` does): wasm 88.0 -> 84.4 MB,
+  but no speed-up. Three runs: 54.7 / 52.2 / 55.2 fps, game thread idle 40 / 35 / 42% (before: 56.0 / 54.8 / 54.3,
+  38 / 39 / 37%). A profile run did show 29% less game-code time, but in a lighter view (the camera turn is timed,
+  not counted in frames); the fps runs are the fair comparison. TurboFan evidently copes with the switch.
+  The logged entries were all outside the function's own range (callers that leave a stale `ctx->pc`), which start
+  at the top in both versions. Conclusion: the game code is not slowed by a wasm-specific pattern of the lifter; the
+  slow frames are this 4-core machine's limit for the game's heavy frames (~28 ms game thread, ~40 ms VU1 thread).
+- **Hand-written `skinPersp`: little to gain (checked 2026-12-08, not built).** Timing every block of the lifted
+  program natively (rdtsc per block, 64 captured battle calls x 200): the lighting loop at 0x6f8 (four normals per
+  pass, dot products by single-lane adds) 32%, the four-bone blend loop at 0x268 (16 mul/madd for the blended
+  matrix, then vertex and normal) 26%, the transform/perspective loop at 0x11e0 17%, the one-bone and colour loops
+  at 0x5b8/0x638 10%, the rest spread thin. The matrix work already uses all four lanes, so doing four vertices per
+  SIMD register gains nothing there; only the lighting loop (single-lane adds) would get ~2x. Dropping `N()` from
+  the whole program saves ~19% on the web (11.6 -> 9.4 us per call in the old bench, with wrong results). Best case
+  for a hand version is therefore ~25-30% of `skinPersp`, about 6-8% of the VU1 thread or 2-3 ms of a 40 ms heavy
+  frame: not worth weeks of bit-exact work.
+- **DMA chains read in place by the VU1 thread: not safe (tried 2026-12-08, reverted).** Idea: hand the VU1 thread
+  the list of guest-memory pieces of a VIF1 chain instead of copying them into the batch (`appendSegments`, ~9% of
+  the game thread). A check build (each copied piece compared with guest memory again when the VU1 thread runs it)
+  found, in the native battle at a steady 60 fps, ~1.4% of the pieces (~0.2% of the bytes) already rewritten:
+  1-5.5 ms after the hand-over, inside the same frame, in the game's DMA packet rings (around 0x474000 and
+  0x189xxxx; tag halves, 48/208/416/832-byte packets). The game reuses ring space as soon as the transfer reports
+  done, which here is at once. Reading in place would need transfers to stay busy until the VU1 thread has read
+  them, so the game thread would wait for the VU1 thread inside every frame, the overlap the thread exists for. An
+  unsafe test build (read in place, no check) cut the game thread from ~45-49% to ~37-41% busy natively, with the
+  same pictures in the checked frames; not worth the wrong data. The copy stays.
+- **What the game thread does in heavy frames (2026-12-08).** `PS2X_PROFILE_RAW=<file>` (new, Linux) writes every
+  1 kHz game-thread sample with its vertical blank and two callers; with `PS2X_FRAME_TRACE=1` the samples split into
+  heavy and normal blanks. Native, first battle with the camera turning, blanks after the state load: heavy blanks
+  (game thread >= 12 ms) take 10.8-12.5 ms, normal ones 4.1-5.1 ms, and almost every function is 2.1-2.5x busier,
+  including the parts that scale with emulated cycles (EE timers, IOP, cycle accounting). The game simply runs twice
+  the code there (more scene objects: `FUN_0016c650` is `SceneObjectMgr_RenderAll` in `config/function_labels.csv`;
+  the name is missing from the build because the function is a split). There is no single culprit. Runtime shares
+  natively: copying chains into batches 12-13% (`memcpy` in `processPendingTransfers`, ~224 MB/s, of which UNPACK
+  ~85%, MPG ~13% with 120-250 microprogram uploads per frame), `walkVif1` 5%, mutex lock/unlock 7%, cycle accounting
+  (`checkpointDue` ~2.4 million calls/s, `accountCycles`, `advanceEeTimers`, the IOP's `runEeCycles`) ~10%.
+  - REF'd chain data is ~2/3 of the bytes and is rewritten far less than the packet rings, but still sometimes
+    (~0.016% of its bytes, inside frames), so it cannot be read in place either.
+  - **Scheduler fast paths (kept).** `processPendingEvents()` (twice per guest call, ~310 000 calls/s, 99.9% with
+    nothing to do) returns before taking any lock unless an event, a due deadline, a timer interrupt or a reschedule
+    is flagged; the DMAC completion drain after every I/O register write checks an atomic before its lock; the IOP's
+    4096-cycle carry is kept in the scheduler, so the 2.4 million checkpoints per second no longer call through to
+    the IOP (flushed before save states; same behaviour). Same scheduler call counts and pictures as before;
+    `PS2X_SCHED_FAST=0` turns all three off. Natively the mutex share fell from 7% to 0.4%. Web, alternating runs,
+    battle with the camera turning: game thread idle 39.8 / 37.3 / 41.0% (off: 36.9 / 37.5 / 36.9%), fps
+    54.6 / 53.5 / 55.1 (off: 54.7 / 56.2 / 55.7): ~2 points more game-thread idle, fps within the noise.
+- **The `[perf] fps` figure was wrong; the game draws 60 and some never reach the screen.** Test state for an
+  attack's death effect: slot 1 with enemy 7 (record 0x1301d40) set to 1 HP (+0x130) and moved in front of Sato
+  (+0x84 and the model copies at 0x1550f80, 0x1550fc0, 0x1551090, 0x15531f0); F6 then F7 loads it as slot 2, then
+  Circle, Circle, R1, Circle. `PS2X_FRAME_TRACE=1` (one `[ft]` line per vertical blank: game-thread and VU1-thread
+  busy ms, flips posted and applied, DISPFB1) shows the game flipping DISPFB1 59 times a second throughout,
+  in the effect too, with the game thread ~10 ms and the VU1 thread ~8 ms busy per blank.
+  - `fps` read the live DISPFB registers from the options overlay on the host thread, so its count jittered with
+    when that thread ran (it showed 42-45 in the effect). It now counts what the present latched
+    (`GS::presentedDisplayKey()`). Counted that way, the effect runs 56-58 on the web.
+  - The present (`latchHostPresentationFrame`) also reads the live registers whenever the host thread gets there.
+    Facing the enemies, 44.2 / 48.2 distinct pictures per second reached the screen.
+  - Tried: a copy of the display registers taken on the game thread at each vertical blank, used by the present.
+    The web showed 55.9 / 54.9 distinct pictures, but it **flickers badly natively**: the copy names buffer B, and
+    by the time the GS thread draws the present the VU1 thread has already started the next frame in B. The
+    present must stay in GS command order with the drawing. Reverted.
+  - **Kept, adaptive: the latch goes through the VU1 queue** (`ps2x::vblatch`, ps2_runtime.cpp;
+    `PS2X_VBLANK_LATCH=0` turns it off). Showing every blank's picture caused the speed dips below, so a late blank
+    now skips its picture (see "Adaptive latch"). At each vertical blank the game thread queues a call behind everything it posted; on the VU1 thread it
+    posts the present's latch into the GS ring (`GS::postPresentationLatch`) at exactly that place, and the host
+    thread presents the newest such latch (`GS::finishHostPresentation`, waiting up to 50 ms for it). The slot mutex
+    is held through the present, so a newer latch cannot replace the one being shown. Results 2026-12-08:
+    - Native (dev SDL3, slot-2 battle view, 23 s each): 59.5 / 59.2 distinct pictures/s, off 57.4 / 57.8. Frame
+      dumps (every 2nd picture, 350 frames): no picture unlike both neighbours, no flicker.
+    - Web (windowed, facing the enemies, 70 s each): **59.7 / 59.7**, min 54.9 / 56.7; off 48.0 / 48.5, min 35.
+      Same pictures.
+    - Cost: game speed per second jitters (93% then 104%, mean 99.5%; 24-31% of seconds below 99.5% vs 1-6% off).
+      Felt in play: stutter and lag spikes when walking and turning the camera (the user, web), none with it off.
+    - Tried, no change to the dips (web, 70 s each, two runs per variant):
+      - Release the slot mutex before the present; the present shows the last latch the GS thread ran
+        (`HostState::lastLatchRequest`, kept). 22% / 49% of seconds below full, dips to 88%.
+      - The VU1 thread no longer waits in `GsCommandThread::latch()` for the previous latch to be consumed (kept,
+        only the VU1 thread skips it). 26% / 30%, dips to 85-91%.
+      - The GS thread skips a latch's snapshot when a newer latch is already queued. 34% / 26%. Reverted.
+    - Frame trace (`PS2X_FRAME_TRACE=1`, on vs off): the slow blanks look the same both ways. The game thread is
+      busy (not in the flip wait, 0 ms), the VU1 thread had 20-50 ms of work, the VU1 queue is 3-4 deep. Off had
+      131 blanks over 20 ms in 70 s, on 158. So it is not one lock: presenting ~12 more frames a second costs
+      enough on this 4-core HD 630 box that heavy frames tip over. Off: 47.7 fps, speed 100%, 12% of seconds
+      below full (mostly 97-98%).
+    - **Adaptive latch (kept, default).** `postVBlankLatch` skips the picture of a blank that comes more than
+      20 ms after the one before (`PS2X_VBLANK_LATCH_LATE_MS`) and tells the host not to wait for it
+      (`vblatch::g_handled`). `PS2X_VBLANK_LATCH_BACKLOG=n` also skips when the VU1 queue holds n or more batches;
+      off by default. `[perf] skipped=` counts skips. Web battle, 70 s each, camera turning:
+      - Late only (default): 54.9 / 56.2 / 56.0 / 55.6 / 56.0 fps, speed 99.9-100%, about 3 skips/s, seconds under
+        95% speed 0 / 1 / 0 / 1 / 0.
+      - Backlog 2: 51.2 / 50.4 fps (8-9 skips/s). Backlog 3: 47.2 (11/s). Backlog 4: 53.5 / 48.8 (6-11/s). The
+        queue depth swings with the scene, so this skips far more than needed.
+      - Off (host latch): 47.7 / 47.8 fps, speed 100%.
+      - Native (death1.state, 40 s, frames dumped every 2nd picture): 58-60 fps, speed 100%; none of 562 frames is
+        unlike both neighbours (no flicker).
+  - Also tried, no change: applying held display writes at the present (`deferDisplay` groups).
 - **Frames queued to the page are limited to two.** Second report of a near freeze after turning the camera in
   battle; Chromium's cgroup had peaked at 21.8 GB. Headless (castle scene, camera keys held) memory stayed flat
   (page ~900 MB, GPU process ~380 MB), so the cause there is unconfirmed. Suspect: `postFrameToPage` posted every
@@ -451,6 +606,257 @@ Chrome with a real GPU, the world map and a battle.
   is judged in a real browser. Someone has to run that check, since the app's browser pane has no WebGL.
 - Long run: an hour of play without growing memory (bitmaps are transferred, never kept), and no context loss. If
   the browser drops the WebGL context, fall back to the CPU rasterizer and say so in the log.
+
+## C. The GS thread draws straight to the screen (built 2026-12-08, opt-in: `PS2X_WEB_DIRECT=1`)
+
+Every shown frame now takes four steps:
+1. The GS thread snapshots the frame (`glCopyTexSubImage2D` into a present slot).
+2. It blits the frame into its OffscreenCanvas.
+3. It makes an ImageBitmap (`transferToImageBitmap`) and posts it to the page's main thread.
+4. The main thread shows it on a `bitmaprenderer` canvas at the next `requestAnimationFrame`.
+
+The host thread also runs its present (`finishHostPresentation`). On a 4-core machine this per-frame work is what
+tips heavy frames over when every picture is shown, so it is the cost to cut for slower devices.
+
+- **No explicit commit.** A worker cannot push a canvas frame while it keeps running: `commit()` is gone from
+  browsers (Emscripten's `emscripten_webgl_commit_frame` is a no-op). A canvas moved to a worker
+  (`transferControlToOffscreen`) shows what was drawn when the worker's task ends.
+- **What a worker has.** Checked in Chromium 156: `requestAnimationFrame` exists in a dedicated worker and runs at
+  the display rate (61 Hz measured), and `Atomics.waitAsync` exists.
+- **The change.**
+  1. Move `#screen` to the GS thread.
+  2. Turn `GsCommandThread::run()` from a blocking loop into a task that drains the ring and returns to the event
+     loop. Reschedule it with a MessageChannel post, which, unlike `setTimeout`, has no 4 ms clamp. When the ring
+     is empty, wait with `Atomics.waitAsync` on the write counter instead of `m_sleepCv`.
+  3. At a requestAnimationFrame callback, draw the newest snapshot to the default framebuffer.
+  This removes the ImageBitmap, the post, and the page's main-thread work. Frames come paced by the display, not
+  by the game's 59.94 Hz beating against it.
+- **Native is unchanged.** Natively the GS thread already presents straight to its window.
+- **Risks.**
+  - Producers that wait on the GS thread (`waitFor`, `call()`) keep blocking on their own threads, which is fine.
+    The GS thread itself must never block.
+  - Each return to the event loop costs a little, so drain whole batches.
+  - Resizing and fullscreen move from the page to the worker.
+  - Safari has WebGL2 on OffscreenCanvas only from version 17; the CPU renderer stays the fallback.
+- **How to measure.** Use the same windowed battle runs (`[perf]` fps / speed / skipped), plus a native frame dump
+  for flicker.
+- **Built** (gs_gpu_backend.cpp `GsCommandThread`, host_sdl3.cpp `gpuWorkerMakeCurrent`, index.html):
+  - With `PS2X_WEB_DIRECT=1`, and when the worker has `Atomics.waitAsync`, `requestAnimationFrame` and
+    `MessageChannel`, the GS thread comes from `pthread_create` with
+    `emscripten_pthread_attr_settransferredcanvases("#screen")`. Emscripten moves the canvas on the browser's main
+    thread, and the GS thread's WebGL2 context is made on it.
+  - The page takes `#screen`'s `bitmaprenderer` context only when the first posted bitmap arrives, so the canvas is
+    still free to move.
+  - `run()` posts the first `tick()` and calls `emscripten_exit_with_live_runtime()`. Each tick runs ring records
+    (`runOne()`, shared with the blocking loop) for up to 4 ms, then posts the next tick on a MessageChannel. On an
+    empty ring it runs `idle()` and waits with `Atomics.waitAsync` on the write counter's low half for at most
+    0.5 ms. `wake()` resolves the wait with `emscripten_futex_wake`.
+  - `snapshot()` numbers frames per present slot, and a `requestAnimationFrame` on the GS thread
+    (`Replayer::showOnScreen`) blits the oldest unshown frame still in its slot into the canvas.
+  - `[perf] drawn=` counts the frames drawn this way.
+- **Result, web, windowed battle with the camera turning, 70 s each, alternating:**
+  - Direct: 56.0 / 54.5 / 56.1 fps, speed 100%.
+  - Bitmaps: 56.1 / 55.3 fps, speed 100%.
+  - Same skips (~3/s), GS thread idle ~38-40% and game thread idle ~40% both ways.
+  - Chromium's total CPU over 50 s of camera turning: direct 226 / 223 / 232 / 230%, bitmaps 220 / 219 / 219 / 230%.
+    These four pairs ran with the desktop locked; fps was unchanged.
+  - Picture correct, right way up.
+  - On this machine the bitmap hand-off was not a measurable cost, so direct display stays opt-in until it helps
+    somewhere (a weaker device, or a browser whose main thread is busy).
+- **Native unchanged.** The loop is the same code (`runOne()` / `idle()`).
+  - Offscreen SDL driver, death1.state, 35 s: 60 fps, speed 100%, none of 527 dumped frames unlike both neighbours.
+  - Caution for native tests: with the desktop locked, a visible window (Wayland) gets ~15 fps whatever the build
+    (presents block ~50 ms, with or without vsync). Use `SDL_VIDEO_DRIVER=offscreen`, or check
+    `loginctl show-session ... -p LockedHint`.
+
+## D. GPU skinning (started 2026-12-08; `PS2X_GPU_SKIN=1`, off by default)
+
+Goal: the game's skinned meshes (every character in battle) are drawn without running their VU1 program on the CPU:
+the GS thread's GPU does the skinning, lighting and projection in a vertex shader.
+
+- **Battles use one skinning program, `skinPersp`** (VU1 microprogram 49, 0x2d88 bytes; no other skin program ran
+  in the first battle). It is the biggest single item on the VU1 thread: natively, with the camera turning,
+  15 000-55 000 calls per second of ~41 vertices (up to ~920 calls and ~37 000 vertices per frame), up to 29% of
+  wall time, i.e. about half of what the VU1 thread does in those frames (~2 950 VU cycles per call).
+- **What it does** (annotated from a disassembly; `scratchpad vu/dis.py` prints the operands):
+  - Vertex i is 5 qwords at xtop + 5i: position, UV, colour (ints), normal (ints / 128) and a bone word. Each lane of
+    the bone word is a float weight whose low 16 bits hold the bone's palette offset (4 x bone); only the low 10 bits
+    matter, as VU addresses wrap at 1024 qwords, and the bits above are the weight's mantissa. Zero weights are
+    denormals (the index alone): the VU reads them as 0.
+  - Palette at qword 696: per bone the X, Y, Z axes and the translation (the program loads translation first and
+    uses each row one instruction pair after loading it). Each row is blended over the four bones.
+  - Lights from 980 (type in w): 2 ambient, 1 directional (the light matrix at 976..979 brings it to model space;
+    N.L clamped at 0), 0 ends the list; types 128-130 (point lights) exist but did not occur. Then colour =
+    min(colour, 255) x 1019.
+  - Projection variant from the flags at 1023 (setup block, MSCAL at 0; MSCNT continues at 0x2d78 and keeps the
+    setup's registers vf28-31, vf2): 548 (fog, ~89% of battle calls), 512 (no fog), 698 (guard-band clipping, ~11%).
+    698 transforms every vertex to clip space first; if any is outside the band it clips on the CPU (all of those
+    in the battle were outside in x or y, none in z: characters partly off screen).
+  - Output: one GIF packet per call at vi14 (tag from 1018: triangle strip, Gouraud, textured, fog, alpha blend;
+    ST RGBA XYZF2 per vertex), then vi13 and vi14 swap.
+- **Readable C++ version** (`src/lib/gs/gs_skin.h` / `gs_skin.cpp`): bit-exact against the lifted program with the
+  VU's rounding (toward zero, FTZ/DAZ), checked on 64 captured calls and on every call of a battle
+  (`PS2X_SKIN_REFCHECK=1`: 612 780 calls covered, 0 different; it also times the program). Covered: lighting on,
+  no morph, light types 1 and 2, variants 548 and 512, and 698 when no vertex leaves the guard band. Two traps:
+  - It must be compiled without multiply-add contraction and not inlined into other code: inlined into the VU1 runner
+    (`-march=x86-64-v3`) it gave a different Q (1/w) in the last bit for ~95% of calls. Its own file with
+    `fp-contract=off` is exact.
+  - The program copies UV with an add, which turns -0 into +0 (one bit in ST).
+- **Step 1, built: the work moves off the VU1 thread** (`PS2X_GPU_SKIN=1`). A covered call is not run. The VU1
+  thread writes the packet's tag and its last four vertices (the front end replays those for its registers and the
+  vertex queue), sets the registers the program leaves (vi13/vi14 swapped, vi15, pc 0x2d78, the setup registers
+  after an MSCAL), and kicks the packet as the program would. The front end (`packedTriangleLoop`) then either
+  sends a record to the GS thread (`GSGpuBackend::SubmitSkinned`: the call's constants and lights, the palette rows
+  it uses, its 5n vertex qwords), which turns it into the same packed loop, or, on any other path, fills the whole
+  packet in first (`Pending::fill`), so every path draws exactly what the program would have drawn.
+  `PS2X_GPU_SKIN_CHECK=1` appends the VU-memory packet to each record and compares it on the GS thread.
+  - Dev builds (`PS2X_ENABLE_AGRESSIVE_LOGS=ON`) never take the packed path, so there the packet is always filled
+    in on the VU1 thread. The web build and `out/rel-sdl3` (native, logs off) send records.
+  - **Native result** (`out/rel-sdl3`, first battle, camera turning, 2 runs each, seconds 35-75):
+
+    | | fps | VU1 thread | GS thread | game thread | CPU total |
+    |---|---|---|---|---|---|
+    | program on the VU1 thread | 56.2 / 56.3 | 59% | 58% / 57% | 46% | 173% |
+    | `PS2X_GPU_SKIN=1` | 59.7 / 59.3 | 38% / 40% | 55% | 37% / 38% | 138% / 142% |
+
+    86% of skinPersp calls were skipped and every one of them went to the GS thread as a record (no fill-in);
+    with the check on, 1.7 million records decoded to exactly the packet the program writes. The GS thread does
+    not get busier for doing the skinning: decoding a record costs about what the front end saved on the packet's
+    GIF parsing. Pictures are unchanged.
+  - **Web result** (Chromium, windowed, same battle and camera turn, seconds 60-120 of each run):
+
+    | | runs | fps | lowest second | seconds below full speed |
+    |---|---|---|---|---|
+    | program on the VU1 thread | GB1, GB2 | 56.0, 54.5 | 41.5, 40.4 | 11%, 14% |
+    | `PS2X_GPU_SKIN=1` | GK1, GK2, GK3, GS2, GS3 | 58.1, 58.3, 57.9, 58.8, 58.3 | 42-52 | 5-10% |
+
+    The game thread idles ~51% instead of ~39%. Every covered call went to the GS thread here too.
+  - **Not a GPU skinning problem: black final screenshots.** 2 of the first 6 web runs with `PS2X_GPU_SKIN=1` ended
+    on a black screenshot while the game ran on at 60 fps. Runs from before the switch existed did the same (D1, VS1,
+    SG1, SG2, SF2: 7 of 67 web runs in all). Sampling the page's picture canvas every 5 s (`scratchpad acc/bright.js`)
+    showed it black once, right as the script took its screenshot, and drawn normally 5 s later. It is the test
+    script's screen capture sometimes catching the `bitmaprenderer` canvas empty, not a broken picture; runs with
+    screenshots every 10 s (GS1, GS2) showed the battle drawn correctly throughout. Tests should not read a black
+    final screenshot alone as a failure.
+- **Step 2, built: skinning in a shader** (`PS2X_GPU_SKIN_SHADER=1`, needs `PS2X_GPU_SKIN=1`). The GS thread no
+  longer decodes a skinned record. It decodes the strip's first triangle only, which `record()` takes to set up the
+  draw state, then `Recorder::recordSkinned` turns the whole strip into one draw command of the skinning pass:
+  - **Data:** the record goes into an integer texture in the shader's layout (`gs_skin.h appendGpu`: a 24-texel
+    header with the setup registers, constants, palette offset, OFX/OFY and lights, then the palette rows and 5
+    texels per vertex), plus one slot per triangle corner (vertex texel, header texel).
+  - **Pass:** at replay, one transform-feedback draw (`kSkinVertexShader`, `GL_POINTS`, rasterizing off) computes
+    every corner as a `GpuVertex` into its own buffer; skinned draw commands read that buffer instead of `verts`
+    and merge while their state matches. Draws need a complete framebuffer even with rasterizing off, so the pass
+    binds a 1x1 one (the GS thread's context has no surface: the draw failed with `GL_INVALID_FRAMEBUFFER_OPERATION`).
+  - **Bounds without the vertices:** the GS thread still needs a box for freshness and GPU-dirty tiles.
+    `screenBounds` takes each bone's model-space box of the vertices it weighs, puts it through that bone, scales by
+    the smallest and largest weight sum (the index bits in the weights make them miss 1 by up to a few per cent),
+    and projects the corners. A negative weight, a corner behind the camera or wrapping coordinates send the record
+    down the CPU path (1 record in a battle).
+  - **Checks:** `PS2X_GPU_SKIN_SHADER_CHECK=1` reads the pass back (native) and compares it with the CPU decode: 14
+    million vertices, positions within 1/16 pixel, colour, fog and alpha exact. `PS2X_GPU_SKIN_CHECK=1` also tests
+    every record's vertices against its bounds: 1.7 million records, none outside by more than 0.01 px, with a 1
+    pixel margin. The picture matches.
+  - **Native result:** no gain over step 1 (59.4/59.3 fps against 58.1/59.4; GS thread 53-54% against 54-58%). The
+    GS thread idles half the time in both. Its profile: step 1's skinning and packet decode were ~13% of its samples;
+    the shader path removes them but adds the bounds (2.5%), building the data (`appendGpu`, ~0.5%; an earlier
+    ~2.5% here was GL driver code, see "Profile trap" below) and more GL driver time
+    (ioctl 2.5% -> 6%). On the web, where WebAssembly makes the CPU skinning slower, it should matter more.
+  - **Web result** (Chromium, windowed, same battle; HK = step 1 alone, HS = with the shader):
+
+    | | runs | fps | seconds below full speed |
+    |---|---|---|---|
+    | step 1 | HK3, HK4 | 58.0, 57.9 | 3%, 5% |
+    | step 1 + shader | HS4, HS5 | 59.3, 59.2 | 0%, 2% |
+
+    The pass costs the GS thread ~0.2 ms (two integer-texture uploads, new buffer storage, one draw) at ~200
+    passes a second. Two traps on the way:
+    - `glGetError()` after each pass (meant for the check mode only) is a round trip to the browser's GPU process:
+      it took 29% of the GS thread and the game fell to 13-18 fps.
+    - Compiling the skinning program at its first use held the page on the previous picture for a few seconds after
+      the battle loaded (the GS thread ran on at 60 fps). It is compiled at GL start-up now when the switch is on;
+      the battle shows within a second of the load, as without the shader.
+- **Step 3, built: variant 698 (guard-band clipping)** with the shader switch on. 698 is about 11% of skinPersp
+  calls (5% of the records in this battle), mostly characters at the screen's edges.
+  - **What the program does:** it puts every vertex in clip space (CLIP against |w| with the band's scale in
+    vf15). A call whose vertices are all outside one plane draws nothing. A call with every vertex inside is drawn
+    like 548 (the projection does not care about the sign of w). Otherwise it clips each triangle on the VU
+    (Sutherland-Hodgman, near plane w >= 1 and the x/y planes of the band) and kicks the clipped polygons. With the
+    game's constants any vertex with w < 0 is outside the near plane.
+  - **VU1 thread:** 698 calls are handed over like the others. Where a packet still has to be written (the tail
+    the GS front end replays, a fill), `vertexRange` writes the unclipped vertices and sets ADC on every triangle
+    that has a vertex outside the band or with w <= 0, so the GS draws only what the program would not have clipped.
+  - **GS thread, shader:** the pass writes 698's positions without the 12.4 wrap (screen pixels that may lie far
+    outside 0..4096, with z and q from the same w), and GL's own clipping does the program's: the band is far
+    larger than the screen, so clipping against the viewport cuts the same pixels.
+  - **GS thread, bounds:** `screenBounds` now says one of three things. *Invisible*: every corner of the world box
+    is outside one of the band's planes. Each test against |w| is two linear ones, so the corners decide it for
+    the whole box, and the record is dropped without decoding a vertex (about 7% of records here: the program
+    would have skipped them). *Bounded*: drawn by the pass. *Unbounded*: corners on both sides of the camera or a
+    negative weight; these go down the CPU path, which unwraps 698 positions and drops triangles with a vertex at
+    w <= 0 (about 1.6% of records, against 6% before the three-way test).
+  - **Checks:** 3.1 million records against the lifted program (`PS2X_GPU_SKIN_CHECK=1`), none different; 183
+    million pass vertices against the CPU decode, none off (worst 1/16 px); 1.57 million records against their
+    bounds, 80 thousand of them 698, none with a vertex outside. VU1 hand-over: 99.65% of skinPersp calls.
+  - **Bounds cost:** it is computed once per record now (the GS thread classifies, then passes the box to
+    `recordSkinned`), clears only the palette's span of its bone table instead of 1 KB, and reuses the previous
+    vertex's bones when the bone word repeats (most strip neighbours). The gain is small: 2.5-3.0% -> 2.1-2.6% of
+    the native GS thread's samples. What is left is about 1 us of real work per record.
+  - **Profile trap, the GL driver:** `std::vector<unsigned int>::_M_default_append` (~2%) and `__vaDriverInit_1_23`
+    (~2%) in the GS thread's native profile are not our code. Mesa's `libgallium` is stripped and exports both
+    names, so samples anywhere in its code after them got those names. (The only call of our own copy is in the
+    CPU rasterizer, which the GPU renderer does not run; gdb never saw it called in a battle.) The profiler now
+    adds the module to names from other files (`... [libgallium-26.0.8-1ubuntu0.3.so]`), and
+    `PS2X_PROFILE_OUTER=1` names samples by the function code was inlined into, not the innermost inlined one.
+    Before that was found, the texture decoders (`ReadRectRaw`, `DecodeTextureRgba`, `DecodeTextureIndices`)
+    and the upload command's vectors were moved to `GSWords` / `GSBytes` (`gs_words.h`, also the skin data's
+    type): vectors whose `resize()` does not zero-fill words the decoder writes right after. Correct, but it does
+    not show in the profile.
+  - **Native result:** 60 fps, GS thread ~48% idle, as before.
+  - **Web result:** (same battle, windowed Chromium)
+
+    | | runs | fps | seconds below full speed |
+    |---|---|---|---|
+    | step 1 | HK9 | 58.7 | 3% |
+    | step 1 + shader + 698 | HS9, HS10 | 58.3, 59.0 | 5%, 3% |
+
+    Within the run-to-run spread of step 2's runs (HS4/HS5 59.3/59.2): taking 698 off the VU1 thread does not
+    show in fps here. On the web, 0.26% of records still took the CPU path and 11% were dropped as invisible. The
+    picture is right, characters at the screen's edges included.
+
+- **On by default in the web build (2026-12-08).** A user-saved battle state (many units grouped together, a tree
+  in front of the camera) lagged with the page's defaults, which had skinning off; `skinPersp` was 26% of the VU1
+  thread (67% busy). Single runs are noisy (about +-2 fps), so three alternating pairs from that state:
+
+  | | runs | fps | seconds below full speed |
+  |---|---|---|---|
+  | skinning + shader | A1-A3 | 58.0, 57.2, 58.7 | 6%, 5%, 5% |
+  | off (`?PS2X_GPU_SKIN=0`) | B1-B3 | 56.8, 56.9, 56.4 | 14%, 13%, 9% |
+
+  The default lives in the runtime switches table (`ps2_settings.cpp switches()`, web default on, native off), not
+  in the page, so the options menu can change it; a `?PS2X_...` parameter in the address still wins.
+- **Options menu, Performance tab.** Every runtime switch worth comparing (speed, picture, testing, diagnostics) is
+  a checkbox there, saved as `[switches]` in settings.ini; a variable is set only when the choice differs from the
+  runtime's default. All apply after a restart (the menu's "Restart now"; on the web it reloads the page).
+  Dependencies are declared (the shader needs skinning, skinning needs triangle runs: with `PS2X_GS_RUNS=0` every
+  skinned packet is filled in on the VU1 thread).
+
+- **Leak: one posted bitmap per frame (fixed 2026-12-08 by making direct display the web default).** A user's
+  Chromium crashed after holding a charge attack for a while. Holding charge was not the cause: from the same state,
+  4-minute runs with the browser's process memory logged every 5 s:
+
+  | run | GPU process | page (renderer) |
+  |---|---|---|
+  | posting bitmaps, charge held | 160 -> 290 MB, steady climb | 860 -> 1000 MB |
+  | posting bitmaps, no input | 159 -> 288 MB | 848 -> 994 MB |
+  | posting bitmaps, skinning off | 157 -> 254 MB | 827 -> 933 MB |
+  | direct display (`PS2X_WEB_DIRECT=1`) | 177 -> 182 MB, flat | 818 -> 929 MB |
+  | new default, charge held | 177 -> 184 MB, flat | 858 -> 972 MB |
+
+  About 8 KB of GPU-process memory per frame stayed behind with `transferToImageBitmap` + `bitmaprenderer`
+  (Chromium snap 3583), so a long session ran it out of memory. Native grew nothing (texture entries, decodes and
+  draws per frame flat while charging). Direct display measured the same fps (57.7 against 57-58) and is now the
+  web default (switches table); the bitmap path is left as the fallback where the browser cannot do it.
 
 ## Order and decision points
 

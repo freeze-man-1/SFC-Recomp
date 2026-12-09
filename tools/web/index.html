@@ -359,16 +359,19 @@ document.getElementById("importDir").addEventListener("change", async ev => {
 const stage = document.getElementById("stage");
 const screenEl = document.getElementById("screen");
 const sdlCanvas = document.getElementById("canvas");
-const screenCtx = screenEl.getContext("bitmaprenderer");
-// Frames are shown one per display refresh (requestAnimationFrame), oldest first, so none is replaced unseen.
+// Taken on the first posted frame only: with direct display (gs_gpu_backend.cpp, PS2X_WEB_DIRECT) the runtime moves
+// #screen to the GS thread (transferControlToOffscreen), which a canvas that has a context cannot do. That thread then
+// draws each frame straight into it, with no bitmap posted here.
+let screenCtx = null;
+// Game frames waiting for the next display refresh (Module.ps2xFrame). The GS thread keeps at most two on their way
+// (gs_gpu_backend.cpp postFrameToPage); the counter is released when a frame is shown, so that also bounds this queue.
 const frameQueue = [];
 let framePump = false;
 function showQueuedFrame() {
   framePump = false;
   const f = frameQueue.shift();
   if (!f) return;
-  screenCtx.transferFromImageBitmap(f[0]);
-  // The GS thread sends at most two frames ahead of the ones shown (gs_gpu_backend.cpp postFrameToPage).
+  (screenCtx ||= screenEl.getContext("bitmaprenderer")).transferFromImageBitmap(f[0]);
   if (f[1]) Atomics.sub(Module.HEAP32, f[1] >> 2, 1);
   if (frameQueue.length) { framePump = true; requestAnimationFrame(showQueuedFrame); }
 }
@@ -400,12 +403,15 @@ startBtn.addEventListener("click", () => {
       // (ps2xFrame below); ?gs=cpu uses the CPU rasterizer instead. Without OffscreenCanvas the runtime falls back
       // to the CPU rasterizer by itself.
       Module.ENV.PS2X_GS = params.get("gs") || "gpu";
+      // Runtime switches (GPU skinning, on by default here, and the rest) come from the options menu's Performance
+      // tab (settings.ini [switches], ps2_settings.cpp switches()); a ?PS2X_... parameter wins over it.
       for (const [k, v] of params) if (k.startsWith("PS2X_")) Module.ENV[k] = v;
     }],
     onAbort: what => setStatus("Stopped: " + what, true),
-    // Frames from the GPU renderer's GS thread (gs_gpu_backend.cpp postFrameToPage), queued and shown one per
-    // display refresh (showQueuedFrame), with no GL call and no copy. ?PS2X_PERF_LOG=1 logs how many arrive per
-    // second.
+    // Frames from the GPU renderer's GS thread (gs_gpu_backend.cpp postFrameToPage), shown one per display refresh
+    // (showQueuedFrame) with no GL call and no copy. Shown as they arrived, the game's 60 Hz and the monitor's
+    // refresh beat: some refreshes got no new frame and others two, one of them never seen, which made camera pans
+    // judder. ?PS2X_PERF_LOG=1 logs how many arrive per second.
     ps2xCounts: { arrived: 0 },
     ps2xFrame: (bmp, inFlight) => {
       Module.ps2xCounts.arrived++;
