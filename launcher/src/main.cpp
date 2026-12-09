@@ -228,6 +228,11 @@ namespace
         Job filesJob;
         Job buildJob;
         Job langJob;
+        Job webJob;
+        bool webAskBuild = false;   // "Make a web version?" is open
+        bool webAskEmsdk = false;   // "Download Emscripten?" is open
+        SDL_Process *webServer = nullptr; // tools/web/serve.py on 127.0.0.1, while the launcher is open
+        std::string webError;
         char packUrl[512] = "";
         std::string removeCode; // language waiting for "Remove?" to be confirmed
         std::optional<std::pair<std::string, std::string>> replaceAsk; // {pack source, question} from pack.py
@@ -542,6 +547,108 @@ namespace
         ps2x::settings::saveGlobal();
     }
 
+    // ---- web version ------------------------------------------------------------------------------------------
+    // tools/web/make_web.py compiles the code build_game.py placed, once more, for the browser (Emscripten). Like the
+    // game it is made from the player's disc, so it stays on this computer: serve.py offers it on 127.0.0.1 only.
+
+    constexpr int kWebPort = 8642;
+
+    bool webBuilt(const App &app)
+    {
+        std::error_code ec;
+        return fs::is_regular_file(app.root / "PS2Recomp" / "out" / "web" / "site" / "ps2EntryRunner.wasm", ec);
+    }
+
+    void startWebBuild(App &app, bool installEmscripten)
+    {
+        const auto python = pythonCommand(app.root);
+        app.webJob.start("Making the web version", [&app, python, installEmscripten](Job &job) {
+            if (python.empty())
+                return job.finish(false, "Python 3 was not found. Install it (python.org), then try again.");
+            const std::string script = pathToUtf8(app.root / "tools" / "web" / "make_web.py");
+            std::string done, error;
+            if (installEmscripten)
+            {
+                const int rc = runPython(job, python, {script, "install-emsdk"}, done, error);
+                if (job.progress.cancel)
+                    return job.finish(false, "Cancelled.");
+                if (rc != 0)
+                    return job.finish(false, error.empty() ? "Installing Emscripten failed; see the log." : error);
+            }
+            done.clear();
+            const int check = runPython(job, python, {script, "check"}, done, error);
+            if (check == 2 && error.find("Emscripten") != std::string::npos)
+            {
+                app.webAskEmsdk = true; // the player decides whether to download it
+                return job.finish(false, "");
+            }
+            if (check != 0)
+                return job.finish(false, error.empty() ? "The web build cannot start; see the log." : error);
+            done.clear();
+            const int rc = runPython(job, python, {script, "build"}, done, error);
+            if (job.progress.cancel)
+                return job.finish(false, "Cancelled.");
+            if (rc != 0 || done.empty())
+                return job.finish(false, error.empty() ? "The web build failed (exit " + std::to_string(rc) + "); see the log." : error);
+            job.finish(true, "Made the web version in " + done + ". It stays on this computer.");
+        });
+    }
+
+    void stopWebServer(App &app)
+    {
+        if (!app.webServer)
+            return;
+        SDL_KillProcess(app.webServer, true);
+        SDL_WaitProcess(app.webServer, true, nullptr);
+        SDL_DestroyProcess(app.webServer);
+        app.webServer = nullptr;
+    }
+
+    void playInBrowser(App &app)
+    {
+        app.webError.clear();
+        if (app.webServer)
+        {
+            int code = 0;
+            if (SDL_WaitProcess(app.webServer, false, &code)) // it ended (the port was taken, for example)
+            {
+                SDL_DestroyProcess(app.webServer);
+                app.webServer = nullptr;
+            }
+        }
+        if (!app.webServer)
+        {
+            auto args = pythonCommand(app.root);
+            if (args.empty())
+            {
+                app.webError = "Python 3 was not found.";
+                return;
+            }
+            args.insert(args.end(), {pathToUtf8(app.root / "tools" / "web" / "serve.py"), "--port", std::to_string(kWebPort),
+                                     "--disc", pathToUtf8(discDir())});
+            std::vector<const char *> argv;
+            for (const auto &a : args)
+                argv.push_back(a.c_str());
+            argv.push_back(nullptr);
+            SDL_PropertiesID props = SDL_CreateProperties();
+            SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv.data());
+            SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_NULL);
+            SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_NULL);
+            SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
+            app.webServer = SDL_CreateProcessWithProperties(props);
+            SDL_DestroyProperties(props);
+            if (!app.webServer)
+            {
+                app.webError = std::string("Could not start the local web server: ") + SDL_GetError();
+                return;
+            }
+            SDL_Delay(500);
+        }
+        const std::string url = "http://127.0.0.1:" + std::to_string(kWebPort) + "/";
+        if (!SDL_OpenURL(url.c_str()))
+            app.webError = "Open " + url + " in Chrome or Edge.";
+    }
+
     bool launchGame(App &app)
     {
         const std::string program = pathToUtf8(programPath());
@@ -601,6 +708,123 @@ namespace
         ImGui::PushStyleColor(ImGuiCol_Text, job.success ? ImVec4(0.5f, 0.9f, 0.5f, 1) : ImVec4(1.0f, 0.5f, 0.4f, 1));
         ImGui::TextWrapped("%s", job.result.c_str());
         ImGui::PopStyleColor();
+    }
+
+    void drawWeb(App &app, bool otherBusy)
+    {
+        const bool busy = app.webJob.running;
+        if (!ImGui::CollapsingHeader("5. Web version (optional, experimental)", busy ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+            return;
+        ImGui::TextWrapped("Plays the game in Chrome or Edge instead of its own window. It is compiled on this computer from "
+                           "the game you built in step 2, and only this computer can open it (http://127.0.0.1:%d/). "
+                           "It needs Emscripten (the launcher can download it) and takes from about 20 minutes to an hour.",
+                           kWebPort);
+        ImGui::BeginDisabled(busy || otherBusy || !programBuilt());
+        if (ImGui::Button(webBuilt(app) ? "Remake web version..." : "Make web version..."))
+            app.webAskBuild = true;
+        ImGui::EndDisabled();
+        if (busy)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel##web"))
+            {
+                app.webJob.progress.cancel = true;
+                app.webJob.killTree();
+            }
+        }
+        if (webBuilt(app) && !busy)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Play in browser"))
+                playInBrowser(app);
+            if (app.webServer)
+            {
+                ImGui::SameLine();
+                if (ImGui::Button("Stop web server"))
+                    stopWebServer(app);
+                note("The first time, press \"Copy from local server\" on the page, then Start. The game's files are "
+                     "copied into the browser's own storage on this computer. The server stops when the launcher closes.");
+            }
+        }
+        if (!app.webError.empty())
+            ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "%s", app.webError.c_str());
+        if (busy)
+        {
+            {
+                std::lock_guard lock(app.webJob.mutex);
+                ImGui::TextUnformatted(app.webJob.step.c_str());
+            }
+            progressBar(app.webJob);
+        }
+        else
+            drawResult(app.webJob);
+        bool hasLog;
+        {
+            std::lock_guard lock(app.webJob.mutex);
+            hasLog = !app.webJob.log.empty();
+        }
+        if (hasLog && ImGui::TreeNode("Web build log"))
+        {
+            ImGui::BeginChild("weblog", ImVec2(0, 220), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+            {
+                std::lock_guard lock(app.webJob.mutex);
+                ImGuiListClipper clip;
+                clip.Begin(static_cast<int>(app.webJob.log.size()));
+                while (clip.Step())
+                    for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i)
+                        ImGui::TextUnformatted(app.webJob.log[static_cast<size_t>(i)].c_str());
+            }
+            if (busy)
+                ImGui::SetScrollHereY(1.0f);
+            ImGui::EndChild();
+            ImGui::TreePop();
+        }
+
+        if (app.webAskBuild)
+            ImGui::OpenPopup("Make a web version?");
+        if (ImGui::BeginPopupModal("Make a web version?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextUnformatted("The game you built is compiled once more, for the browser (WebAssembly).");
+            ImGui::TextUnformatted("It is made from your disc, so it stays on this computer: never upload or share it.");
+            ImGui::TextUnformatted("This takes from about 20 minutes to an hour. You can keep playing meanwhile.");
+            if (ImGui::Button("Make it"))
+            {
+                app.webAskBuild = false;
+                app.webError.clear();
+                stopWebServer(app);
+                startWebBuild(app, false);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Not now"))
+            {
+                app.webAskBuild = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        if (app.webAskEmsdk && !busy)
+            ImGui::OpenPopup("Download Emscripten?");
+        if (ImGui::BeginPopupModal("Download Emscripten?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextUnformatted("The web version is compiled with Emscripten, which is not installed.");
+            ImGui::TextWrapped("Download it now from github.com/emscripten-core/emsdk into %s? It needs git and about 1 GB.",
+                               pathToUtf8(app.root / "deps" / "emsdk").c_str());
+            ImGui::TextUnformatted("Or install it yourself (emscripten.org) and set EMSDK.");
+            if (ImGui::Button("Download and build"))
+            {
+                app.webAskEmsdk = false;
+                startWebBuild(app, true);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel##emsdk"))
+            {
+                app.webAskEmsdk = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
     }
 
     void drawUi(App &app, SDL_Window *window)
@@ -693,7 +917,7 @@ namespace
             ImGui::TextWrapped("Built: %s", pathToUtf8(programPath()).c_str());
             ImGui::PopStyleColor();
         }
-        ImGui::BeginDisabled(filesBusy || buildBusy || langBusy || app.files != App::Files::Ready);
+        ImGui::BeginDisabled(filesBusy || buildBusy || langBusy || app.webJob.running || app.files != App::Files::Ready);
         if (ImGui::Button(programBuilt() ? "Rebuild" : "Build"))
             startBuild(app);
         ImGui::EndDisabled();
@@ -871,6 +1095,7 @@ namespace
              "F5 / F7 save / load a state.");
         if (!app.launchError.empty())
             ImGui::TextColored(colors[3], "%s", app.launchError.c_str());
+        drawWeb(app, filesBusy || buildBusy || langBusy);
         note("Settings: " + pathToUtf8(ps2x::settings::settingsPath()));
         ImGui::End();
     }
@@ -914,6 +1139,32 @@ namespace
                 std::printf("%s\n", app.buildJob.log[shown].c_str());
             std::printf("%s: %s\n", app.buildJob.success ? "ok" : "FAILED", app.buildJob.result.c_str());
             return app.buildJob.success ? 0 : 1;
+        }
+        if (cmd == "--make-web" && (argc == 2 || (argc == 3 && std::string(argv[2]) == "--install-emscripten")))
+        {
+            // What "Make web version" does, without the window.
+            startWebBuild(app, argc == 3);
+            size_t shown = 0;
+            while (app.webJob.running)
+            {
+                SDL_Delay(200);
+                std::lock_guard lock(app.webJob.mutex);
+                for (; shown < app.webJob.log.size(); ++shown)
+                    std::printf("%s\n", app.webJob.log[shown].c_str());
+                std::fflush(stdout);
+            }
+            if (app.webJob.thread.joinable())
+                app.webJob.thread.join();
+            std::lock_guard lock(app.webJob.mutex);
+            for (; shown < app.webJob.log.size(); ++shown)
+                std::printf("%s\n", app.webJob.log[shown].c_str());
+            if (app.webAskEmsdk)
+            {
+                std::printf("Emscripten is not installed (add --install-emscripten to download it)\n");
+                return 3;
+            }
+            std::printf("%s: %s\n", app.webJob.success ? "ok" : "FAILED", app.webJob.result.c_str());
+            return app.webJob.success ? 0 : 1;
         }
         if (cmd == "--add-language" && (argc == 3 || (argc == 4 && std::string(argv[3]) == "--replace")))
         {
@@ -988,7 +1239,7 @@ namespace
             std::printf("%s\n", r.ok ? "ok" : "FAILED");
             return r.ok ? 0 : 1;
         }
-        std::fprintf(stderr, "usage: sfc-launcher [--extract ISO DIR | --check DIR | --hash-tree DIR | --build | --add-language PACK|URL [--replace]]\n");
+        std::fprintf(stderr, "usage: sfc-launcher [--extract ISO DIR | --check DIR | --hash-tree DIR | --build | --make-web [--install-emscripten] | --add-language PACK|URL [--replace]]\n");
         return 2;
     }
 }
@@ -1087,6 +1338,7 @@ int main(int argc, char **argv)
     }
 
     app.filesJob.progress.cancel = true;
+    stopWebServer(app);
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();

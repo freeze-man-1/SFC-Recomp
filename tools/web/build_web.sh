@@ -97,7 +97,7 @@ PY
 # demuxer, swscale, swresample), from deps/ffmpeg-src, as static wasm libraries compiled with -pthread so they can be
 # linked into the threaded build. FFmpeg's own threads are off: one movie thread uses it at a time.
 # PS2X_WEB_FFMPEG=0 builds without it (movies then play as blank frames at disc speed).
-FFMPEG_SRC="$ROOT/deps/ffmpeg-src"
+FFMPEG_SRC="${PS2X_WEB_FFMPEG_SRC:-$ROOT/deps/ffmpeg-src}"
 FFMPEG_OUT="$BUILD_DIR/ffmpeg"
 build_ffmpeg() {
   [[ -f "$FFMPEG_OUT/lib/libavcodec.a" ]] && return 0
@@ -106,7 +106,7 @@ build_ffmpeg() {
   mkdir -p "$b"
   (cd "$b" && emconfigure "$FFMPEG_SRC/configure" --prefix="$FFMPEG_OUT" \
      --enable-cross-compile --target-os=none --arch=x86_32 --cc=emcc --cxx=em++ --ar=emar --ranlib=emranlib \
-     --nm="$(command -v llvm-nm || command -v llvm-nm-19)" \
+     --nm="$(command -v llvm-nm || command -v llvm-nm-19 || command -v emnm)" \
      --enable-static --disable-shared --disable-asm --disable-inline-asm --disable-x86asm --disable-stripping \
      --disable-debug --disable-programs --disable-doc --disable-autodetect --disable-network --disable-avdevice \
      --disable-avfilter --disable-everything \

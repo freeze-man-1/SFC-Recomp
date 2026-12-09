@@ -1,7 +1,11 @@
-# SFC-Recomp
+# SFC-Recomp: Spectral Force Chronicle for PC
 
-**Play Spectral Force Chronicle (PS2, 2008) as a native PC game: 60 fps, widescreen, high resolution, an English
-language pack, save states and fast-forward, with no emulator.**
+**Play Spectral Force Chronicle (PS2, 2008) as a native Windows and Linux game: 60 fps, 16:9 widescreen, up to 4x
+resolution, English through a language pack, save states and fast-forward. No emulator and no BIOS. It can even run
+in your browser, built and served on your own computer.**
+
+A PS2 static recompilation (decompilation-style PC port) of the Japanese strategy RPG by Idea Factory, built with
+[PS2Recomp](https://github.com/ran-j/PS2Recomp).
 
 [Download the latest release](https://github.com/freeze-man-1/SFC-Recomp/releases/latest) ·
 [Field guide and walkthrough](https://freeze-man-1.github.io/SFC-Recomp/) ·
@@ -27,6 +31,8 @@ controller parts of the console are rewritten as native code, so the game runs l
 - **Quality of life:** save states (F5 / F7), fast-forward up to 4x, keyboard and controller rebinding, and an
   options menu (F10) for everything, including a Performance tab.
 - **Linux and Windows,** with a launcher that copies your disc, checks it, builds the game and starts it.
+- **Browser version (experimental):** the launcher can also compile the game to WebAssembly and open it in Chrome or
+  Edge at 60 fps, served only to your own computer.
 - **Field guide:** an original strategy guide with a walkthrough, battle maps, units, souls, chains and combo
   specials: <https://freeze-man-1.github.io/SFC-Recomp/>.
 
@@ -38,25 +44,64 @@ controller parts of the console are rewritten as native code, so the game runs l
    and unpack it.
 3. Start `sfc-launcher`, choose your disc, press **Build** (15 minutes to an hour, once), then **Play**.
 
-Requirements, controls and where files are kept are in [docs/release.md](docs/release.md).
+### Requirements
 
-## Web version (experimental, local only)
+- An x86-64 CPU with AVX2 (Intel 2013 or later, AMD Zen or Excavator) and OpenGL ES 3.0 graphics.
+- **Windows:** nothing else. The release carries its own compiler, CMake, Ninja and Python.
+- **Linux:** Python 3.9+, CMake 3.21+, GCC 13+ or Clang 17+ and the SDL development packages. The full
+  `apt install` line for Ubuntu 24.04 is in [docs/release.md](docs/release.md).
+- About 3 GB for the copied disc and 1 to 3 GB for the build (another 1 GB or so for the browser version).
 
-The game can also be built for the browser (WebAssembly + WebGL2) and played in Chrome at 60 fps. Like the PC
-version it is built on your own machine from your own disc, and it is served only from your own computer at
-`127.0.0.1`. There is no hosted copy to play online, and there never will be one: the build contains code made from
-the game.
+### Controls
 
-```bash
-tools/web/build_web.sh
-```
+| Key | Does |
+|---|---|
+| Arrow keys / WASD | D-pad / left stick |
+| X, C, Z, V | Cross, Circle, Square, Triangle |
+| Q / E, Left / Right Shift | L1 / R1, L2 / R2 |
+| Enter / Tab | Start / Select |
+| F10 or the controller's Guide button | options: display, sound, controls, language, performance |
+| F5 / F7 / F6 | save state / load state / next slot |
+| ` (left of 1) | fast-forward |
 
-```bash
-tools/web/serve.py
-```
+Controllers work out of the box, and every key can be rebound in F10.
 
-Then open <http://127.0.0.1:8642/> and choose your disc folder. The files stay in your browser's private storage.
-Details: [docs/web.md](docs/web.md).
+## Play in the browser (experimental)
+
+The launcher can also make a WebAssembly version of the game and open it in Chrome or Edge. Like the PC version, it is
+built on your computer from your own disc, and only your computer can open it (`http://127.0.0.1:8642/`). There is
+no copy to play online, and there never will be one: the build contains code made from the game.
+
+1. Build and play the PC version once (steps above).
+2. In the launcher, open **5. Web version** and press **Make web version…**. If Emscripten (the compiler for the
+   browser) isn't installed, the launcher offers to download it (needs git, about 1 GB). Building takes from about
+   20 minutes to an hour.
+3. Press **Play in browser**. The first time, press **Copy from local server** on the page, then **Start**. The
+   game's files are copied into the browser's private storage, so later starts are quick.
+
+On Windows the web build also needs Git for Windows (for its `bash`), and the movies are skipped there for now. From
+a terminal, the same steps are `sfc-launcher --make-web` (add `--install-emscripten` to download it), then
+`python3 tools/web/serve.py --disc <your disc folder>`. Details: [docs/web.md](docs/web.md).
+
+## FAQ
+
+**Is there an English version?** The game was only released in Japanese. The launcher installs community language
+packs (`.sfclang`), which redraw the story, menus and battle words in another language. This project doesn't ship a
+translation (see [lang/README.md](lang/README.md)).
+
+**Do I need an emulator or a PS2 BIOS?** No. The game runs as a normal PC program.
+
+**Which copy of the game works?** The Japanese PS2 release, SLPM-65967. The launcher checks every file against the
+original disc.
+
+**Can I play it online without building it?** No. Nothing of the game is in this repository or the release, so the
+game has to be built from your own disc.
+
+**Where are my saves?** Memory cards and save states are kept next to the copied disc
+(`~/.local/share/sfc-recomp` on Linux, `%LOCALAPPDATA%\sfc-recomp` on Windows).
+
+**Is there a guide?** Yes: the [field guide](https://freeze-man-1.github.io/SFC-Recomp/) has a walkthrough, battle
+maps, units, souls, chains and combo specials.
 
 ## Building from source
 

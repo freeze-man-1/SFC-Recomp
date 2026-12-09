@@ -12,6 +12,9 @@ under `PS2Recomp/out/web/` may be committed.
 
 ## How to build and run
 
+Players: the launcher does all of this (**5. Web version**, `tools/web/make_web.py`): it finds or downloads
+Emscripten, runs `build_web.sh`, and starts `serve.py --disc` on 127.0.0.1 when **Play in browser** is pressed.
+
 Requirements: Emscripten (tested with the Debian/Ubuntu `emscripten` package, 3.1.69), CMake 3.21+, and a source
 tree prepared by `tools/setup/build_game.py` or `tools/regen.sh` (the recompiled code placed in
 `PS2Recomp/ps2xRuntime/src/runner`, the VU1 programs in `src/lib/vu/programs`). A Chromium-based browser (Chrome,

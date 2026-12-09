@@ -36,6 +36,12 @@ Steps:
 4. **Build:** the game's code is recompiled to C++ and compiled. This takes from about 15 minutes to an hour, and the
    log shows progress. Run it again after updating the release.
 5. **Play.**
+6. **Web version (optional, experimental):** under **5. Web version**, **Make web version…** compiles the built game
+   once more for the browser with Emscripten (offered as a download when it is missing: git and about 1 GB), then
+   **Play in browser** opens it in Chrome or Edge from `http://127.0.0.1:8642/`, served by the launcher to this
+   computer only. On Windows it needs Git for Windows' `bash`, and the movies are skipped. Never upload or share the
+   result: like the game, it holds code made from your disc. Without the window: `sfc-launcher --make-web
+   [--install-emscripten]`.
 
 In the game:
 
