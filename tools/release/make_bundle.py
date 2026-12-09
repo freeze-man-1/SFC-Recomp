@@ -94,7 +94,7 @@ def main():
     ap.add_argument("--launcher", required=True)
     ap.add_argument("--recomp", required=True)
     ap.add_argument("--deps", action="append", default=[], help="folder of <name>-src dirs (repeatable)")
-    ap.add_argument("--deps-names", default="sdl3,stb,imgui",
+    ap.add_argument("--deps-names", default="sdl3,stb,imgui,zstd",
                     help="which of them the game build uses (comma-separated; with a prebuilt ps2_recomp only the runtime's)")
     ap.add_argument("--ffmpeg", help="an FFmpeg install made by build_ffmpeg.py")
     ap.add_argument("--toolchain", help="a toolchain made by fetch_toolchain.py (Windows)")

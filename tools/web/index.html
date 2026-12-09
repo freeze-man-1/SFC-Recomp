@@ -46,7 +46,7 @@
   <div class="row">
     <label class="btn" for="pick">Choose disc folder…</label>
     <input id="pick" type="file" webkitdirectory multiple>
-    <label><input id="skipMovies" type="checkbox"> skip MOVIE/ (2.2 GB; the game will not boot without it)</label>
+    <label title="Each movie becomes one black frame (2 KB): the game plays it and goes on, as if you had skipped it. Copy again without the box to get the movies back."><input id="skipMovies" type="checkbox"> no movies (saves 2.2 GB)</label>
     <button id="fromServer" hidden>Copy from local server</button>
     <button id="start" class="primary" disabled>Start</button>
     <button id="wipe">Remove disc copy</button>
@@ -158,15 +158,25 @@ async function refresh() {
   }
 }
 
+// "No movies": every MOVIE/*.PSS is stored as this one-frame black MPEG-2 movie (2 KB, made with FFmpeg for this
+// page; nothing from the game). The game plays it and goes on as if the movie had been skipped.
+const BLANK_PSS = Uint8Array.from(atob("AAABuiEAAQABwzNnAAABuwAJwzNnACH/4ODmAAAB4ATzIQADX5EAAAGzFADwJf//4IgAAAG1FIoAAQAAAAABuAAIAEAAAAEAAA//+AAAAbWP//NBgAAAAQET+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQIT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQMT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQQT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQUT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQYT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQcT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQgT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQkT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQoT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQsT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQwT+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQ0T+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQ4T+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAQ8T+H0pSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIuUpSIgAAAb4C5g////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8="), c => c.charCodeAt(0));
+const isMovie = path => /^MOVIE\/.*\.PSS$/i.test(path);
+const movieSize = (path, size) => (document.getElementById("skipMovies").checked && isMovie(path)) ? BLANK_PSS.length : size;
+async function putBlank(handle) {
+  const w = await handle.createWritable();
+  await w.write(BLANK_PSS);
+  await w.close();
+}
+
 document.getElementById("pick").addEventListener("change", async (ev) => {
   const files = [...ev.target.files];
   if (!files.length) return;
   // webkitRelativePath is "<chosen folder>/<path>": drop the first component.
   const rel = f => f.webkitRelativePath.split("/").slice(1).join("/");
-  const skip = document.getElementById("skipMovies").checked;
-  const todo = files.filter(f => rel(f) && !(skip && rel(f).toUpperCase().startsWith("MOVIE/")));
+  const todo = files.filter(f => rel(f));
   if (!todo.some(f => rel(f) === ELF)) { setStatus(`That folder has no ${ELF} at its top level.`, true); return; }
-  const total = todo.reduce((n, f) => n + f.size, 0);
+  const total = todo.reduce((n, f) => n + movieSize(rel(f), f.size), 0);
   let done = 0;
   startBtn.disabled = true;
   const root = await discDir(true);
@@ -176,11 +186,12 @@ document.getElementById("pick").addEventListener("change", async (ev) => {
     for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
     const handle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
     const existing = await handle.getFile();
-    if (existing.size !== f.size) {
-      const w = await handle.createWritable();
-      await f.stream().pipeTo(w);
+    const want = movieSize(rel(f), f.size);
+    if (existing.size !== want) {
+      if (want !== f.size) await putBlank(handle);
+      else await f.stream().pipeTo(await handle.createWritable());
     }
-    done += f.size;
+    done += want;
     setStatus(`Copying ${rel(f)} — ${mb(done)} / ${mb(total)}`);
   }
   await refresh();
@@ -194,9 +205,8 @@ document.getElementById("pick").addEventListener("change", async (ev) => {
   const btn = document.getElementById("fromServer");
   btn.hidden = false;
   btn.onclick = async () => {
-    const skip = document.getElementById("skipMovies").checked;
-    const todo = list.filter(e => !(skip && e.path.toUpperCase().startsWith("MOVIE/")));
-    const total = todo.reduce((n, e) => n + e.size, 0);
+    const todo = list;
+    const total = todo.reduce((n, e) => n + movieSize(e.path, e.size), 0);
     let done = 0;
     btn.disabled = startBtn.disabled = true;
     const root = await discDir(true);
@@ -205,11 +215,15 @@ document.getElementById("pick").addEventListener("change", async (ev) => {
       let dir = root;
       for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
       const handle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
-      if ((await handle.getFile()).size !== e.size) {
-        const resp = await fetch("disc/" + e.path.split("/").map(encodeURIComponent).join("/"));
-        await resp.body.pipeTo(await handle.createWritable());
+      const want = movieSize(e.path, e.size);
+      if ((await handle.getFile()).size !== want) {
+        if (want !== e.size) await putBlank(handle);
+        else {
+          const resp = await fetch("disc/" + e.path.split("/").map(encodeURIComponent).join("/"));
+          await resp.body.pipeTo(await handle.createWritable());
+        }
       }
-      done += e.size;
+      done += want;
       setStatus(`Copying ${e.path} — ${mb(done)} / ${mb(total)}`);
     }
     btn.disabled = false;

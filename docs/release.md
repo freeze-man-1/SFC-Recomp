@@ -15,7 +15,7 @@ You need:
 - An x86-64 processor with AVX2 (Intel Haswell from 2013 or later, AMD Excavator or Zen) and OpenGL ES 3.0 graphics.
 - Tools to build the game:
   - **Linux:** Python 3.9+, CMake 3.21+ and GCC 13+ or Clang 17+. Ubuntu 24.04, for example:
-    `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libzstd-dev python3-pil python3-numpy`.
+    `sudo apt install python3 cmake ninja-build g++ libgl-dev libegl-dev libgles-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev python3-pil python3-numpy`.
     Pillow and numpy (`python3-pil python3-numpy`, or `pip install pillow numpy`) are only needed for language packs.
   - **Windows:** nothing to install. The release carries the open-source tools it builds with in `deps/toolchain`:
     llvm-mingw (Clang with the MinGW-w64 runtime), CMake, Ninja and Python with Pillow and numpy (see "Windows

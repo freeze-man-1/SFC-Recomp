@@ -77,7 +77,8 @@ no copy to play online, and there never will be one: the build contains code mad
    browser) isn't installed, the launcher offers to download it (needs git, about 1 GB). Building takes from about
    20 minutes to an hour.
 3. Press **Play in browser**. The first time, press **Copy from local server** on the page, then **Start**. The
-   game's files are copied into the browser's private storage, so later starts are quick.
+   game's files are copied into the browser's private storage, so later starts are quick. Tick **no movies** first
+   to store about 0.8 GB instead of 3 GB: each movie is replaced by a single black frame and the game carries on.
 
 On Windows the web build also needs Git for Windows (for its `bash`), and the movies are skipped there for now. From
 a terminal, the same steps are `sfc-launcher --make-web` (add `--install-emscripten` to download it), then

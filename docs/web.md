@@ -116,8 +116,12 @@ The default is still `-O1` for quick relinks; the code itself is compiled at `-O
   them over HTTP would both be slow and put the disc on a web server, so the page copies the player's own disc folder
   into OPFS, and WASMFS's OPFS backend gives the runtime ordinary random-access file I/O on it (sync access handles
   on the worker). Memory cards (next to the ELF, `/opfs/disc/mc0`) and settings (`/opfs/config`) persist there too.
-  Chrome's OPFS quota is a share of free disk, so 3 GB fits on most machines. `MOVIE/` is required: without it the
-  boot retries the first logo movie forever.
+  Chrome's OPFS quota is a share of free disk, so 3 GB fits on most machines. A missing movie stalls the boot (the first
+  logo movie is retried forever), so the page's **no movies** box stores every `MOVIE/*.PSS` as a 2 KB one-frame black
+  MPEG-2 movie instead (made with FFmpeg for the page, nothing from the game): the game plays it, sees it end, and
+  goes on as after a skip. That takes the copy from 3.0 GB to about 0.8 GB. Tested natively and in Chrome: logos,
+  title, title intro and a new game into chapter 1. Copying again without the box restores the real movies (the
+  page compares sizes).
 - **Memory.** 1 GB initial, growable to 4 GB (wasm32 limit). PS2 RAM (32 MB), GS VRAM and the VU memories are plain
   `new[]` allocations; nothing reserves large address ranges.
 
@@ -133,7 +137,7 @@ What blocked a first build and how it was solved (all done):
 | one unity batch (with `sfc_register.cpp`) took 25 min in clang's wasm backend | `sfc_register.cpp` out of unity builds for Emscripten |
 | SDL3 `EM_ASM` touching `window` from the pthread | main-thread `EM_ASM` in the patched SDL3 copy |
 | shared GL context for the GS thread ("Cannot create multiple webgl contexts per window") | runtime already falls back; CPU GS (`PS2X_GS=cpu`) |
-| missing `MOVIE/` files stall the boot (logo movie retried forever) | copy `MOVIE/` too (the page warns) |
+| missing `MOVIE/` files stall the boot (logo movie retried forever) | copy them, or tick **no movies** for one-frame placeholders |
 | no movie decoder (blank movies at disc speed, ~4 min to the title) | FFmpeg 7.1 cross-built for wasm by `build_web.sh` |
 | **first key press froze the page**: Emscripten 3.1.69 delivers DOM events to a pthread with `emscripten_proxy_sync` (`html5/callback.c`), and the host thread SDL was started on never returns to the browser to run it, so the main thread waits forever | SDL's DOM callbacks registered with `EM_CALLBACK_THREAD_CONTEXT_MAIN_RUNTIME_THREAD` in the patched SDL3 copy: the handlers run on the main thread and only push SDL events |
 | **boot hung in about one start in three** before the first log line: Emscripten 3.1.69's `ProxyWorker` (`wasmfs/thread_utils.h`, started by the OPFS backend) declares its `std::thread` before the flag/mutex/condition variable the thread signals, so the constructor can reset the flag after the thread set it and wait forever | `web_main.cpp` creates the OPFS backend on a helper thread and retries after 3 s (seen needing up to 4 attempts) |

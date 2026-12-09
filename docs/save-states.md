@@ -36,7 +36,7 @@ VU0/VU1, DMA/VIF/GS registers, GS local memory and drawing state, IOP memory, th
 native file server's open files. Things set up once at boot (loaded modules, RPC bindings) are not, which is why a
 state needs a booted game.
 
-States are compressed with zstd when it is installed (about 40 MB raw otherwise). They hold the game's RAM, so they
+States are compressed with zstd (about 10 MB instead of 47 MB), on every platform and in the web build: its source is built with the runtime (`PS2X_ENABLE_ZSTD=OFF` stores them raw). They are read and written in one unbuffered call each, because the web build pays for every buffered chunk: a raw 47 MB state took 15 s to load in Chrome, a compressed one read through `ifstream` 3 s, and one read at once 0.2 s (saving 0.3-0.4 s). They hold the game's RAM, so they
 are copyrighted data like the disc: keep them out of the repository.
 
 ## For scripted tests
