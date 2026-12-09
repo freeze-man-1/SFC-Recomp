@@ -19,7 +19,52 @@ permissions:
   contents: read
 
 jobs:
+  # The movie decoder for the browser version: the same LGPL FFmpeg as deps/ffmpeg, compiled to WebAssembly once
+  # here. WebAssembly is the same on every host, so both bundles carry it (deps/ffmpeg-wasm) and a player's web
+  # build only links it; Windows, whose Git bash has no make for FFmpeg's configure, gets movies in the browser too.
+  ffmpeg-wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: deps/ffmpeg-wasm
+          key: ffmpeg-wasm-3.1.69-${{ hashFiles('tools/release/build_ffmpeg.py', 'tools/web/build_web.sh') }}
+
+      # The Emscripten release the web build is tested with, and the one tools/web/make_web.py installs.
+      - name: Emscripten
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 3.1.69
+          "$RUNNER_TEMP/emsdk/emsdk" activate 3.1.69
+
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          src=$(python3 tools/release/build_ffmpeg.py --fetch-only "$RUNNER_TEMP" | tail -n1)
+          PS2X_WEB_FFMPEG_SRC="$src" PS2X_JOBS=4 tools/web/build_web.sh ffmpeg deps/ffmpeg-wasm
+          cat deps/ffmpeg-wasm/BUILD.txt
+
+      - name: Save
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: deps/ffmpeg-wasm
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-wasm
+          path: deps/ffmpeg-wasm
+          if-no-files-found: error
+
   bundle:
+    needs: ffmpeg-wasm
     strategy:
       fail-fast: false
       matrix:
@@ -115,6 +160,11 @@ jobs:
           path: deps/ffmpeg
           key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: ffmpeg-wasm
+          path: deps/ffmpeg-wasm
+
       - name: Configure PS2Recomp (recompiler and runtime, no game)
         shell: bash
         run: |
@@ -156,7 +206,7 @@ jobs:
           python tools/release/make_bundle.py --out "dist/$name" $toolchain \
             --launcher "build/launcher/sfc-launcher${{ matrix.exe }}" \
             --recomp "build/ps2recomp/ps2xRecomp/ps2_recomp${{ matrix.exe }}" \
-            --deps build/ps2recomp/_deps --ffmpeg deps/ffmpeg --archive "$name"
+            --deps build/ps2recomp/_deps --ffmpeg deps/ffmpeg --ffmpeg-wasm deps/ffmpeg-wasm --archive "$name"
 
       - uses: actions/upload-artifact@v7
         with:

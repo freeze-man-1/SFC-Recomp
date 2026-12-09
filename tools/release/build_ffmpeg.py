@@ -101,6 +101,8 @@ def main():
     ap.add_argument("--work", default=os.path.join(ROOT, "build", "ffmpeg"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--windows", action="store_true", help="cross-build for Windows (on Linux, llvm-mingw on PATH)")
+    ap.add_argument("--fetch-only", metavar="DIR", help="only download and unpack the checked source into DIR/ffmpeg-<ver> "
+                    "(the WebAssembly build in tools/web/build_web.sh uses it)")
     a = ap.parse_args()
     out, work = os.path.abspath(a.out), os.path.abspath(a.work)
     os.makedirs(work, exist_ok=True)
@@ -117,6 +119,13 @@ def main():
         shutil.rmtree(src)
     with tarfile.open(tarball) as tar:
         tar.extractall(work, filter="data") if hasattr(tarfile, "data_filter") else tar.extractall(work)
+    if a.fetch_only:
+        dst = os.path.join(os.path.abspath(a.fetch_only), f"ffmpeg-{VERSION}")
+        if os.path.abspath(dst) != os.path.abspath(src):
+            shutil.rmtree(dst, ignore_errors=True)
+            shutil.move(src, dst)
+        print(dst)
+        return
     if os.path.exists(out):
         shutil.rmtree(out)
 

@@ -83,7 +83,7 @@ no copy to play online, and there never will be one: the build contains code mad
    one, press **Copy from local server** again. Without the launcher, **Import language folder…** takes a language
    folder the launcher built (for example `lang/en`).
 
-On Windows the web build also needs Git for Windows (for its `bash`), and the movies are skipped there for now. From
+On Windows the web build also needs Git for Windows (for its `bash`). From
 a terminal, the same steps are `sfc-launcher --make-web` (add `--install-emscripten` to download it), then
 `python3 tools/web/serve.py --disc <your disc folder>`. Details: [docs/web.md](docs/web.md).
 

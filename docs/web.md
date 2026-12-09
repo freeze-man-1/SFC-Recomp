@@ -12,6 +12,12 @@ under `PS2Recomp/out/web/` may be committed.
 
 ## How to build and run
 
+Movies: FFmpeg for the browser is built once in release CI (`build_web.sh ffmpeg`, job `ffmpeg-wasm`) and both
+bundles carry it in `deps/ffmpeg-wasm` (relative pkg-config files, `BUILD.txt` with the configure line, source in
+`deps/ffmpeg/src`). `build_web.sh` links that copy when it is there (`PS2X_WEB_FFMPEG_DIR` points elsewhere) and only
+builds FFmpeg itself in a checkout without it, which needs `make`: on Windows, Git's bash has none, so there the
+movies depend on the prebuilt copy.
+
 Players: the launcher does all of this (**5. Web version**, `tools/web/make_web.py`): it finds or downloads
 Emscripten, runs `build_web.sh`, and starts `serve.py --disc DISC --lang LANGDIR --language CODE` on 127.0.0.1 when
 **Play in browser** is pressed (restarting it when the language changed).

@@ -140,11 +140,16 @@ def build():
     bash = find_bash()
     if not bash:
         fail("The web build needs bash. On Windows, install Git for Windows (git-scm.com), then try again.", 2)
-    if WINDOWS:
-        env.setdefault("PS2X_WEB_FFMPEG", "0")  # FFmpeg's configure script is untested under Git's bash
+    prebuilt = os.path.isfile(os.path.join(ROOT, "deps", "ffmpeg-wasm", "lib", "libavcodec.a"))
+    if WINDOWS and not prebuilt:
+        # The release carries the decoder already built (deps/ffmpeg-wasm); building it here would need make,
+        # which Git's bash does not have.
+        print("no prebuilt FFmpeg for the browser (deps/ffmpeg-wasm): the web version's movies will be skipped", flush=True)
+        env.setdefault("PS2X_WEB_FFMPEG", "0")
     env.setdefault("PS2X_JOBS", str(max(1, (os.cpu_count() or 2) - 1)))
     say("step", "1/2 Preparing the movie decoder")
-    ffmpeg_source(env)
+    if not prebuilt and env.get("PS2X_WEB_FFMPEG") != "0":
+        ffmpeg_source(env)
     say("step", "2/2 Compiling the game for the browser")
     script = os.path.join(ROOT, "tools", "web", "build_web.sh")
     r = subprocess.run([bash, script.replace("\\", "/") if WINDOWS else script, "all"], cwd=ROOT, env=env)

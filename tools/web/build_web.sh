@@ -2,6 +2,7 @@
 # Feasibility build: the runtime + this machine's recompiled game for the browser (Emscripten / WebAssembly).
 #
 # Usage: tools/web/build_web.sh [configure|build|all] [extra cmake --build args]
+#        tools/web/build_web.sh ffmpeg OUT_DIR    only the movie decoder below, as a portable folder (release CI)
 #   Output: PS2Recomp/out/web/site/{index.html,ps2EntryRunner.js,ps2EntryRunner.wasm}  (never publish these: they hold the game code)
 #
 # Needs emcc/em++/emcmake on PATH (tested with Emscripten 3.1.69) and a source tree already prepared by
@@ -97,12 +98,22 @@ PY
 # demuxer, swscale, swresample), from deps/ffmpeg-src, as static wasm libraries compiled with -pthread so they can be
 # linked into the threaded build. FFmpeg's own threads are off: one movie thread uses it at a time.
 # PS2X_WEB_FFMPEG=0 builds without it (movies then play as blank frames at disc speed).
+# WebAssembly libraries are the same on every host, so the release carries them already built (deps/ffmpeg-wasm,
+# made by "build_web.sh ffmpeg" in CI; source in deps/ffmpeg/src): a player's build only links them, and Windows,
+# whose Git bash has no make for FFmpeg's configure, gets the movies too. Without that folder they are built here.
 FFMPEG_SRC="${PS2X_WEB_FFMPEG_SRC:-$ROOT/deps/ffmpeg-src}"
 FFMPEG_OUT="$BUILD_DIR/ffmpeg"
+FFMPEG_PREBUILT="${PS2X_WEB_FFMPEG_DIR:-$ROOT/deps/ffmpeg-wasm}"
+if [[ "$WHAT" == ffmpeg ]]; then
+  FFMPEG_OUT="$(mkdir -p "${1:?usage: build_web.sh ffmpeg OUT_DIR}" && cd "$1" && pwd)"
+elif [[ -f "$FFMPEG_PREBUILT/lib/libavcodec.a" ]]; then
+  FFMPEG_OUT="$FFMPEG_PREBUILT"
+fi
 build_ffmpeg() {
   [[ -f "$FFMPEG_OUT/lib/libavcodec.a" ]] && return 0
   [[ -x "$FFMPEG_SRC/configure" ]] || { echo "no FFmpeg source in $FFMPEG_SRC: building without movies" >&2; return 1; }
   local b="$BUILD_DIR/ffmpeg-build"
+  [[ "$WHAT" == ffmpeg ]] && b="$BUILD_DIR/ffmpeg-portable-build" # its own configure (another --prefix)
   mkdir -p "$b"
   (cd "$b" && emconfigure "$FFMPEG_SRC/configure" --prefix="$FFMPEG_OUT" \
      --enable-cross-compile --target-os=none --arch=x86_32 --cc=emcc --cxx=em++ --ar=emar --ranlib=emranlib \
@@ -115,6 +126,23 @@ build_ffmpeg() {
      --extra-cflags="-pthread -O2 -msimd128" --extra-ldflags="-pthread" > configure.out &&
    nice -n 19 make -j"$JOBS" > make.out && make install > install.out)
 }
+if [[ "$WHAT" == ffmpeg ]]; then
+  [[ -x "$FFMPEG_SRC/configure" ]] || { echo "no FFmpeg source in $FFMPEG_SRC (set PS2X_WEB_FFMPEG_SRC)" >&2; exit 1; }
+  build_ffmpeg
+  # pkg-config files that work wherever the folder is unpacked.
+  sed -i -E 's|^prefix=.*|prefix=${pcfiledir}/../..|; s|^libdir=.*|libdir=${prefix}/lib|; s|^includedir=.*|includedir=${prefix}/include|' \
+    "$FFMPEG_OUT"/lib/pkgconfig/*.pc
+  { echo "FFmpeg $(cat "$FFMPEG_SRC/VERSION" 2>/dev/null || cat "$FFMPEG_SRC/RELEASE") for WebAssembly, LGPL 2.1 or later."
+    echo "Built by tools/web/build_web.sh ffmpeg with $(emcc --version | head -1)."
+    echo "Only the MPEG-1/2 video decoder and parser, the MPEG-PS demuxer, the file protocol, libswscale and"
+    echo "libswresample. Configure line:"
+    sed -n 's/^#define FFMPEG_CONFIGURATION //p' "$BUILD_DIR/ffmpeg-portable-build/config.h"
+    echo "Source: the same unchanged tarball as deps/ffmpeg/src (tools/release/build_ffmpeg.py)."; } > "$FFMPEG_OUT/BUILD.txt"
+  cp -f "$FFMPEG_SRC/COPYING.LGPLv2.1" "$FFMPEG_OUT/" 2>/dev/null || true
+  echo "built: $FFMPEG_OUT"
+  exit 0
+fi
+
 FFMPEG=OFF
 if [[ "${PS2X_WEB_FFMPEG:-1}" != 0 ]] && build_ffmpeg; then
   FFMPEG=ON
