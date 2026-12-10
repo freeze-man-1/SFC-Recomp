@@ -669,7 +669,7 @@ tips heavy frames over when every picture is shown, so it is the cost to cut for
     (presents block ~50 ms, with or without vsync). Use `SDL_VIDEO_DRIVER=offscreen`, or check
     `loginctl show-session ... -p LockedHint`.
 
-## D. GPU skinning (started 2026-12-08; `PS2X_GPU_SKIN=1`, off by default)
+## D. GPU skinning (started 2026-12-08; `PS2X_GPU_SKIN`, on by default since 2026-12-10, `=0` turns it off)
 
 Goal: the game's skinned meshes (every character in battle) are drawn without running their VU1 program on the CPU:
 the GS thread's GPU does the skinning, lighting and projection in a vertex shader.
@@ -857,6 +857,46 @@ the GS thread's GPU does the skinning, lighting and projection in a vertex shade
   (Chromium snap 3583), so a long session ran it out of memory. Native grew nothing (texture entries, decodes and
   draws per frame flat while charging). Direct display measured the same fps (57.7 against 57-58) and is now the
   web default (switches table); the bitmap path is left as the fallback where the browser cannot do it.
+
+## E. Host timing: guest time from the host clock (built 2026-12-10, on by default; `PS2X_TIMING=cycles` for the old way)
+
+Before, guest time was a cycle count: every guest call charged 8 cycles and every backward branch 32
+(`checkpointDue`, ~650 000-2.4 million calls per second), and each charge advanced the EE timers, the IOP carry and
+the time slice. Vertical blanks and alarms fired only once both the cycle count and the host clock had reached them.
+That is ~10% of the game thread in heavy frames, and no native port would do it.
+
+- **Now** (`EeScheduler`, `m_hostTiming`): guest time follows the host clock. `checkpointDue` checks one flag and adds
+  to a time-slice count. A clock thread (`EeClock`) sets the flag when a vertical blank, alarm or EE timer interrupt
+  falls due by host time. The game thread brings `m_eeCycle`, the EE timers and the IOP up to the host clock
+  (`syncHostTime`) when the flag is handled, at each time-slice end, on EE timer register reads and writes, and
+  after an idle wait.
+- **Idle loops.** A safe point charged 16 384 cycles or more (`kIdleHintCycles`; `tools/patch_idle_loops.py` charges
+  `DmaQueue_Submit`'s spin that much) sleeps until the next deadline or posted event, as the cycle path did once its
+  passes reached the deadline's cycle. Without it the game thread spun at 100%; a 500 us cap on that sleep cost ~4
+  points of game-thread CPU in wake-ups.
+- **Deterministic runs are unchanged:** movies, `PS2X_DETERMINISTIC` and the TAS tools still count cycles (two
+  replays of one movie gave identical hash logs over 710 frames). `PS2X_TIMING=host` set explicitly also applies to
+  movie playback, for measuring only. Save states load in either mode.
+- **Native result** (`out/rel-sdl3`, offscreen, first battle, camera turning with L held 40 s, seconds 28-62 after
+  the load, two runs each, alternating):
+
+  | | fps | lowest second | game thread | VU1 thread | GS thread | total CPU |
+  |---|---|---|---|---|---|---|
+  | cycle counting | 56.0, 56.6 | 39.5, 46.0 | 51%, 49% | 66%, 64% | 65%, 62% | 192%, 185% |
+  | host timing | 57.2, 56.9 | 49.2, 47.7 | 47%, 46% | 60%, 59% | 61%, 60% | 179%, 177% |
+  | host timing + `PS2X_GPU_SKIN=1` | 60.0 | 59.9 | 33% | 35% | 51% | 127% |
+
+  GPU skinning is therefore on by default natively too since 2026-12-10 (it was already the web default): the
+  runtime takes an unset `PS2X_GPU_SKIN` as on, and the switch's default in `ps2_settings.cpp` is on.
+
+  The boot is ~2 s quicker (memory card check), the logo and opening movies start the same distance apart, and the
+  unit tests give the same result as without the change (151 pass; the 4 failures and the crash in the PS2Memory
+  suite are older). Not yet measured on the web.
+- **Profile after it** (host timing, same scene, 1 kHz, seconds 30-60; the rest of each thread is waiting): game
+  thread `memcpy` (VIF1 chain copies) 6%, `walkVif1` 2.8%, the scheduler's whole share ~2% (`checkpointDue` 1.0%),
+  then game code spread thin (largest function 2.2%). VU1 thread: `skinPersp` and its inlined vector code ~16%,
+  `plainPersp` ~3%, `processVIF1Segments` 5%, `memcpy` ~9%. GS thread: `recordRun` 9.4%, packed decode 3.6%,
+  `hashPages` 3.3%, swizzled writes into GS memory (`WriteRowCT32` and friends) ~5%, driver ~4%.
 
 ## Order and decision points
 
