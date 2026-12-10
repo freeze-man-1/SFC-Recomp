@@ -1,0 +1,106 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Spectral Force Chronicle (recompiled)",
+  "repo": "freeze-man-1/SFC-Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of the Japanese PlayStation 2 release, serial SLPM-65967: a disc image (.iso) or a folder with the disc's files.",
+      "help": "The game is built on your PC from your copy (this takes a while the first time). BIN/CUE, CSO and CHD images: convert to .iso first.",
+      "formats": [
+        { "type": "file", "extensions": ["iso"] },
+        { "type": "folder" }
+      ],
+      "check": {
+        "iso9660": "SLPM_659.67",
+        "ids": ["SLPM-65967"]
+      }
+    }
+  ],
+  "prepare": {
+    "program": ["sfc-launcher.exe", "sfc-launcher"],
+    "args": ["--prepare", "--game={input:game}"],
+    "env": { "PS2X_CONFIG_DIR": "{data}" },
+    "label": "Building the game from your copy",
+    "done": ["{data}/prepare.done"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["game/sfc-game.exe", "game/sfc-game"],
+    "args": ["{data}/disc/SLPM_659.67"],
+    "env": {
+      "PS2X_CONFIG_DIR": "{data}",
+      "PS2X_MC_DIR": "{data}/mc0",
+      "PS2X_STATE_DIR": "{data}/states",
+      "PS2X_LOG_FILE": "{data}/sfc-game.log"
+    }
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/settings.ini" }]
+    }
+  ],
+  "settings": [
+    {
+      "id": "display-mode",
+      "label": "Window",
+      "group": "Display",
+      "choices": [
+        { "label": "Windowed", "set": { "display/mode": "windowed" } },
+        { "label": "Borderless", "set": { "display/mode": "borderless" } },
+        { "label": "Fullscreen", "set": { "display/mode": "fullscreen" } }
+      ],
+      "defaults": { "display/mode": "windowed" }
+    },
+    {
+      "id": "widescreen",
+      "label": "Widescreen",
+      "help": "Shows more of the field on a 16:9 screen. Menus and text keep their shape.",
+      "group": "Display",
+      "choices": [
+        { "label": "Off (4:3)", "set": { "display/widescreen": "0" } },
+        { "label": "On (16:9)", "set": { "display/widescreen": "1" } }
+      ],
+      "defaults": { "display/widescreen": "0" }
+    },
+    {
+      "id": "render-scale",
+      "label": "Resolution",
+      "help": "Draws the 3D at a multiple of the PlayStation 2's resolution.",
+      "group": "Display",
+      "choices": [
+        { "label": "Native", "set": { "display/render_scale": "1" } },
+        { "label": "2x", "set": { "display/render_scale": "2" } },
+        { "label": "3x", "set": { "display/render_scale": "3" } },
+        { "label": "4x", "set": { "display/render_scale": "4" } }
+      ],
+      "defaults": { "display/render_scale": "1" }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "group": "Display",
+      "advanced": true,
+      "choices": [
+        { "label": "On", "set": { "display/vsync": "1" } },
+        { "label": "Off", "set": { "display/vsync": "0" } }
+      ],
+      "defaults": { "display/vsync": "1" }
+    }
+  ],
+  "saves": ["{data}/mc0", "{data}/mc1", "{data}/states", "{data}/settings.ini"],
+  "folders": {
+    "game": [{ "path": "{install}/game" }],
+    "logs": [{ "path": "{data}" }]
+  },
+  "actions": [
+    { "id": "open-logs", "label": "Open Log Folder", "open": "logs" }
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.39" }
+  }
+}
