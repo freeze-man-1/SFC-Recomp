@@ -6,6 +6,7 @@ Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmp
 
   DIR/sfc-launcher[.exe], DIR/data/slpm_65967.sha1   the start-up screen and the disc's known hashes
   DIR/data/icon.bmp                                 its window icon
+  DIR/recomplauncher.json                           how RecompLauncher sets up and starts the game
   DIR/bin/ps2_recomp[.exe]                          the MIPS-to-C++ recompiler
   DIR/tools, config, overrides, docs/function-census.csv
                                                     this repository's files (what git tracks or would track)
@@ -117,6 +118,8 @@ def main():
 
     exe = ".exe" if a.launcher.lower().endswith(".exe") else ""
     shutil.copy2(a.launcher, os.path.join(out, "sfc-launcher" + exe))
+    # RecompLauncher reads it from the top of the release (inside the archive's one folder).
+    shutil.copy2(os.path.join(ROOT, "recomplauncher.json"), os.path.join(out, "recomplauncher.json"))
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
     shutil.copy2(check.MANIFEST, os.path.join(out, "data", "slpm_65967.sha1"))
     shutil.copy2(os.path.join(ROOT, "launcher", "data", "icon.bmp"), os.path.join(out, "data", "icon.bmp"))
