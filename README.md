@@ -11,6 +11,8 @@ A PS2 static recompilation (decompilation-style PC port) of the Japanese strateg
 [Field guide and walkthrough](https://freeze-man-1.github.io/SFC-Recomp/) ·
 [How it works](docs/release.md)
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 > SFC-Recomp is an unofficial, fan-made project. It is not affiliated with, endorsed by or sponsored by Idea Factory.
 > Spectral Force and Spectral Force Chronicle are trademarks of their owner and are used here only to say which game
 > this works with. **No game code or data is included: you build the game from your own disc.**
