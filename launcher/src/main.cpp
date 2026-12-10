@@ -7,6 +7,7 @@
 //   3. Play: starts the built program, which finds the game files through the shared settings file.
 //
 // Command line (also used by tests): --extract <iso> <dir>, --check <dir>, --hash-tree <dir> (prints a manifest).
+// --prepare [--game=<iso or folder>] is RecompLauncher's setup step (recomplauncher.json), without a window.
 #include "game_files.h"
 #include "runtime/ps2_settings.h"
 
@@ -18,11 +19,13 @@
 #include "imgui_impl_sdlrenderer3.h"
 
 #include <algorithm>
+#include <cctype>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <mutex>
 #include <optional>
@@ -1107,12 +1110,264 @@ namespace
         ImGui::End();
     }
 
+    // ---- RecompLauncher's setup step -----------------------------------------------------------------------------
+    // --prepare [--game=<iso or folder>]: no window; recomplauncher.json runs it with PS2X_CONFIG_DIR set to the
+    // launcher's data folder for this game. Copies the disc to <data>/disc (checked against the manifest), builds the
+    // game into <root>/game and writes <data>/prepare.done once the build is finished. Without --game it builds again
+    // from the copy in <data>/disc. Prints "progress <0-1> <text>"; a wrong copy gets "wrong-input game <reason>".
+
+    void prepareProgress(double p, const std::string &text)
+    {
+        std::printf("progress %.3f %s\n", std::clamp(p, 0.0, 1.0), text.c_str());
+        std::fflush(stdout);
+    }
+
+    int prepareFail(const std::string &text, bool wrongInput = false)
+    {
+        if (wrongInput)
+            std::printf("wrong-input game %s\n", text.c_str());
+        else
+            std::printf("%s\n", text.c_str());
+        std::fflush(stdout);
+        return 1;
+    }
+
+    // What a finished build depends on: this release (its launcher and recompiler) and the disc.
+    std::string prepareKey(const App &app)
+    {
+        std::string key = "1 " + app.manifest.isoSha1;
+        for (const fs::path &f : {ps2x::settings::executableDir() / (std::string("sfc-launcher") + kExe),
+                                  app.root / "bin" / (std::string("ps2_recomp") + kExe),
+                                  app.root / "tools" / "setup" / "build_game.py"})
+        {
+            std::error_code ec;
+            key += " " + (fs::is_regular_file(f, ec) ? game_files::sha1File(f) : std::string("-"));
+        }
+        return key;
+    }
+
+    std::string readSmallFile(const fs::path &f)
+    {
+        std::ifstream in(f, std::ios::binary);
+        std::string s((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
+            s.pop_back();
+        return s;
+    }
+
+    // Runs a copy or check on this thread while printing its progress between `from` and `to`.
+    template <typename F>
+    auto withProgress(game_files::Progress &p, double from, double to, const std::string &text, F work)
+    {
+        std::atomic<bool> busy{true};
+        std::thread ticker([&] {
+            for (int t = 0; busy; ++t)
+            {
+                if (t % 25 == 0) // every 5 s
+                {
+                    const double total = double(p.total.load());
+                    prepareProgress(from + (to - from) * (total > 0 ? double(p.done.load()) / total : 0.0), text);
+                }
+                SDL_Delay(200);
+            }
+        });
+        auto result = work();
+        busy = false;
+        ticker.join();
+        return result;
+    }
+
+    int prepareCommand(App &app, const std::string &gameArg)
+    {
+        std::string error;
+        if (!game_files::loadManifest(app.manifestPath, app.manifest, error))
+            return prepareFail("The launcher's data files are missing: " + error);
+        const fs::path data = ps2x::settings::dataDir();
+        const fs::path disc = data / "disc", part = data / "disc.part", stamp = data / "prepare.done";
+        const fs::path program = app.root / "game" / (std::string("sfc-game") + kExe);
+        std::error_code ec;
+        fs::create_directories(data, ec);
+        fs::remove_all(part, ec); // left by a copy that was cancelled
+
+        if (!gameArg.empty())
+        {
+            // The cheap check first, so a wrong pick is refused before anything is copied.
+            const fs::path src = pathFromUtf8(gameArg);
+            const bool isFolder = fs::is_directory(src, ec);
+            if (isFolder)
+            {
+                if (!fs::is_regular_file(src / kElf, ec))
+                    return prepareFail(std::string("That folder has no ") + kElf + ". Choose the folder with the files of the Japanese disc (SLPM-65967), or its .iso.", true);
+            }
+            else
+            {
+                std::vector<game_files::IsoEntry> entries;
+                if (!game_files::listIso(src, entries, error))
+                {
+                    if (!error.empty())
+                        error[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(error[0])));
+                    return prepareFail(error + (error.empty() || error.back() == '.' ? "" : "."), true);
+                }
+                if (std::none_of(entries.begin(), entries.end(), [](const auto &e) { return e.path == kElf; }))
+                    return prepareFail("That disc image is not Spectral Force Chronicle (SLPM-65967).", true);
+            }
+
+            const bool built = readSmallFile(stamp) == prepareKey(app) && fs::is_regular_file(program, ec) &&
+                               game_files::quickCheck(disc, app.manifest);
+            if (built)
+            {
+                prepareProgress(1, "Already built");
+                return 0;
+            }
+
+            // Copy into disc.part, check every file, then put it in place of disc.
+            game_files::Progress p;
+            if (isFolder)
+            {
+                const auto r = withProgress(p, 0.0, 0.05, "Checking the game files", [&] { return game_files::checkFolder(src, app.manifest, p); });
+                if (!r.ok)
+                {
+                    std::string text = "This is not an unchanged copy of " + app.manifest.title + ".";
+                    if (!r.missing.empty())
+                        text += " Missing: " + r.missing.front() + (r.missing.size() > 1 ? " and " + std::to_string(r.missing.size() - 1) + " more." : ".");
+                    if (!r.wrong.empty())
+                        text += " Different: " + r.wrong.front() + (r.wrong.size() > 1 ? " and " + std::to_string(r.wrong.size() - 1) + " more." : ".");
+                    return prepareFail(text, true);
+                }
+                prepareProgress(0.05, "Copying the game files");
+                fs::copy(src, part, fs::copy_options::recursive, ec);
+                if (ec)
+                    return prepareFail("Could not copy the game files: " + ec.message());
+            }
+            else
+            {
+                std::string isoSha1;
+                const bool ok = withProgress(p, 0.0, 0.07, "Copying the game out of the disc image",
+                                             [&] { return game_files::extractIso(src, part, p, isoSha1, error); });
+                if (!ok)
+                    return prepareFail("Could not copy the game out of the disc image: " + error);
+                p.done = 0, p.total = 0;
+                const auto r = withProgress(p, 0.07, 0.1, "Checking the game files", [&] { return game_files::checkFolder(part, app.manifest, p); });
+                if (!r.ok)
+                {
+                    fs::remove_all(part, ec);
+                    return prepareFail("This is not an unchanged copy of " + app.manifest.title + " (" +
+                                           std::to_string(r.missing.size() + r.wrong.size()) + " files differ). Choose a clean dump of the disc.", true);
+                }
+            }
+            fs::remove(stamp, ec);
+            fs::remove_all(disc, ec);
+            fs::rename(part, disc, ec);
+            if (ec)
+                return prepareFail("Could not move the game files into place: " + ec.message());
+        }
+        else
+        {
+            // Building again from the copy kept in <data>/disc.
+            if (!game_files::quickCheck(disc, app.manifest))
+                return prepareFail("The game files kept from the last setup are gone. Choose your copy of the game again.");
+            if (readSmallFile(stamp) == prepareKey(app) && fs::is_regular_file(program, ec))
+            {
+                prepareProgress(1, "Already built");
+                return 0;
+            }
+        }
+
+        // The launcher's window and the game read the same settings (PS2X_CONFIG_DIR).
+        settings().set("game.disc_dir", pathToUtf8(disc));
+        settings().set("game.elf", kElf);
+        settings().set("game.disc_checked", app.manifest.isoSha1);
+        ps2x::settings::saveGlobal();
+
+        fs::remove(stamp, ec); // before the build writes anything: a build cut short never looks finished
+        const auto python = pythonCommand(app.root);
+        if (python.empty())
+            return prepareFail("Python 3 was not found. Install it, then set the game up again.");
+        prepareProgress(0.1, "Building the game");
+        app.buildJob.start("Building the game", [&app, python, disc](Job &job) {
+            std::string built, err;
+            const int code = runPython(job, python,
+                                       {pathToUtf8(app.root / "tools" / "setup" / "build_game.py"), "--elf",
+                                        pathToUtf8(disc / kElf), "--out", pathToUtf8(app.root / "game")},
+                                       built, err);
+            if (code != 0 || built.empty())
+                return job.finish(false, err.empty() ? "The build failed (exit " + std::to_string(code) + ")." : err);
+            job.finish(true, built);
+        });
+        // build_game.py's six steps, weighted by how long they take (the compile is most of it).
+        static const double kWeight[6] = {0.02, 0.08, 0.05, 0.03, 0.80, 0.02};
+        auto stepStart = [](int n) {
+            double s = 0;
+            for (int i = 0; i < n - 1 && i < 6; ++i)
+                s += kWeight[i];
+            return s;
+        };
+        int stepNo = 0;
+        std::string stepText = "Building the game";
+        uint64_t lastShown = 0;
+        size_t shown = 0;
+        auto drain = [&] {
+            std::lock_guard lock(app.buildJob.mutex);
+            for (; shown < app.buildJob.log.size(); ++shown)
+            {
+                const std::string &line = app.buildJob.log[shown];
+                int n = 0, total = 0, used = 0;
+                if (std::sscanf(line.c_str(), "@@step %d/%d %n", &n, &total, &used) == 2 && used > 0)
+                {
+                    stepNo = n, stepText = line.substr(used);
+                    prepareProgress(0.1 + 0.9 * stepStart(n), stepText);
+                }
+                else if (line.rfind("@@", 0) != 0)
+                    std::printf("%s\n", line.c_str());
+            }
+            const uint64_t done = app.buildJob.progress.done, total = app.buildJob.progress.total;
+            if (stepNo == 5 && total > 0 && done != lastShown && (done - lastShown) * 100 >= total)
+            {
+                lastShown = done;
+                prepareProgress(0.1 + 0.9 * (stepStart(5) + kWeight[4] * double(done) / double(total)),
+                                stepText + " (" + std::to_string(done) + "/" + std::to_string(total) + ")");
+            }
+            std::fflush(stdout);
+        };
+        while (app.buildJob.running)
+        {
+            SDL_Delay(200);
+            drain();
+        }
+        app.buildJob.thread.join();
+        drain();
+        if (!app.buildJob.success)
+            return prepareFail(app.buildJob.result);
+        settings().set("game.program", app.buildJob.result);
+        ps2x::settings::saveGlobal();
+        {
+            std::ofstream outFile(stamp, std::ios::binary);
+            outFile << prepareKey(app) << "\n";
+            if (!outFile)
+                return prepareFail("Could not write " + pathToUtf8(stamp) + ".");
+        }
+        prepareProgress(1, "Built");
+        return 0;
+    }
+
     // ---- command line -------------------------------------------------------------------------------------------
 
     int commandLine(int argc, char **argv, App &app)
     {
         const fs::path &manifestPath = app.manifestPath;
         const std::string cmd = argv[1];
+        if (cmd == "--prepare" && argc <= 3)
+        {
+            std::string game;
+            if (argc == 3)
+            {
+                const std::string a = argv[2];
+                if (a.rfind("--game=", 0) != 0)
+                    return prepareFail("usage: sfc-launcher --prepare [--game=ISO|FOLDER]");
+                game = a.substr(7);
+            }
+            return prepareCommand(app, game);
+        }
         if (cmd == "--build" && argc == 2)
         {
             // What the Build button does, without the window: builds from the saved game files, prints the log.
@@ -1246,7 +1501,7 @@ namespace
             std::printf("%s\n", r.ok ? "ok" : "FAILED");
             return r.ok ? 0 : 1;
         }
-        std::fprintf(stderr, "usage: sfc-launcher [--extract ISO DIR | --check DIR | --hash-tree DIR | --build | --make-web [--install-emscripten] | --add-language PACK|URL [--replace]]\n");
+        std::fprintf(stderr, "usage: sfc-launcher [--prepare [--game=ISO|FOLDER] | --extract ISO DIR | --check DIR | --hash-tree DIR | --build | --make-web [--install-emscripten] | --add-language PACK|URL [--replace]]\n");
         return 2;
     }
 }
