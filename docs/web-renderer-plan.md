@@ -897,6 +897,19 @@ That is ~10% of the game thread in heavy frames, and no native port would do it.
   then game code spread thin (largest function 2.2%). VU1 thread: `skinPersp` and its inlined vector code ~16%,
   `plainPersp` ~3%, `processVIF1Segments` 5%, `memcpy` ~9%. GS thread: `recordRun` 9.4%, packed decode 3.6%,
   `hashPages` 3.3%, swizzled writes into GS memory (`WriteRowCT32` and friends) ~5%, driver ~4%.
+- **Movies spun the game thread** (found on the web, 2026-12-10): two threads yield to each other in a loop during
+  movie playback, and with guest time from the host clock the per-yield cycle charge no longer slowed it down (0%
+  idle). Each yield is now charged ~170 us against the host clock; 2 ms ahead, or a yield to nobody, sleeps until the
+  next event. Native: 83-94% idle during the movies, the same movie timing, battle unchanged.
+- **GS memory, tried and dropped:** 94% of uploaded bytes in battle repeat the last upload to the same rectangle, but
+  other textures overwrite that memory in between (a shared streaming area), so an upload cannot be skipped. What GS
+  memory emulation still costs is ~4% of one core (swizzled writes ~5% and `hashPages` ~3% of the GS thread).
+- **VIF/DMA copies:** texture chains (~190 MB/s in battle) were copied into the batch, again into the masked-PATH3
+  queue, again into the GS ring. The second copy is gone: a chain gets a buffer of its own in the batch and is
+  swapped into the (always empty) queue. Native battle: VU1 thread 35% -> 31%, total CPU ~129% -> ~121%, 60 fps.
+  Left: the batch copy (the game may reuse its memory once the transfer counts as done) and the GS ring copy
+  (~1% of a core; would need buffers shared between the VU1 and GS threads). `plainPersp` measured ~1.6% of a core
+  with skinning on the GPU, so it was not moved.
 
 ## Order and decision points
 
