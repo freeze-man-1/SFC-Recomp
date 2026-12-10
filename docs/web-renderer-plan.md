@@ -928,6 +928,15 @@ That is ~10% of the game thread in heavy frames, and no native port would do it.
   in a hash map (~4% of the game thread's busy time). They now live in a flat table that behaves like the map
   (absent registers stay absent; save states keep their format). Slow 128-bit writes and thread bookkeeping are each
   under 1.5% of the game thread's busy time and were left.
+- **Web results for the above** (PS2Recomp 866cb90, 2026-12-10, host timing, A/B with `PS2X_GPU_PLAIN=0` from the URL):
+  battle 59.1-59.5 fps either way; with the new path Chromium ~197% CPU instead of ~219%, the game thread ~51% idle
+  instead of ~47%, no second below full speed instead of 3%. ~69% of `plainPersp` calls go to the GS thread. VU1
+  thread busy 46.8% -> 38.5% (`plainPersp` 10.1% -> 2.3% of its samples, `GsCommandThread::put` 4.7% -> 3.3%);
+  GS thread 63.5% -> 66.2% (`plain::vertexRange` 5.3%). Pictures, movies and save states as before.
+- **Title screen idle is phase-dependent:** it idles ~40% per second, then for stretches ~78%, so one run's average
+  depends on whether it reaches that phase. Six alternating runs of 8b1e4f7 and 866cb90: 42.8% vs 44.4% idle, 209%
+  vs 207% CPU, i.e. no change; an earlier single 62.7% run had spent half its window in the idle phase. Compare
+  title numbers over several runs.
 
 ## Order and decision points
 
