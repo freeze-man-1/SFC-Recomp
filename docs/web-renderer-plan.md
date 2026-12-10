@@ -908,8 +908,26 @@ That is ~10% of the game thread in heavy frames, and no native port would do it.
   queue, again into the GS ring. The second copy is gone: a chain gets a buffer of its own in the batch and is
   swapped into the (always empty) queue. Native battle: VU1 thread 35% -> 31%, total CPU ~129% -> ~121%, 60 fps.
   Left: the batch copy (the game may reuse its memory once the transfer counts as done) and the GS ring copy
-  (~1% of a core; would need buffers shared between the VU1 and GS threads). `plainPersp` measured ~1.6% of a core
-  with skinning on the GPU, so it was not moved.
+  (~1% of a core; would need buffers shared between the VU1 and GS threads).
+- **`plainPersp` off the VU1 thread** (`PS2X_GPU_PLAIN`, on by default, `=0` turns it off): on the web it was the
+  largest item on the VU1 thread (10% of its samples, ~22% of its busy time; natively ~1.6% of a core). It is
+  `skinPersp` without bones, so `gs/gs_plain.h` does what D does for skinning: the VU1 thread writes the packet's tag
+  and last four vertices and sets the registers, and the GS thread computes the rest from a record. Covered: no
+  morphing, light types 1 and 2 or none, the fog path, and the guard-band path when every vertex is inside (~54% of
+  battle calls; the rest are mostly clipped meshes and still run the program). Bit-exact: `PS2X_PLAIN_REFCHECK=1`
+  compared 835k battle calls, 0 different. Native battle: VU1 thread ~31.5% -> ~27%, GS thread +2, 60 fps.
+- **GS ring, what is in it:** ~420 MB/s in battle: texture uploads 186 MB/s, skinned meshes 168, scenery 58, the rest
+  small. The mesh records were built in a buffer and copied into the ring; they are now written straight into it (no
+  native change measurable; on the web `GsCommandThread::put` was 4.7% of the VU1 thread). Uploads keep their copy:
+  skipping it needs buffers shared between the VU1 and GS threads, for a cost natively below what can be measured.
+  VIF unpacks already write straight into VU memory.
+- **IOP:** every module this game loads is answered natively; the IOP emulator gets no module, no call and runs no
+  code. It no longer steps with game time while it has no module of its own (it never showed in a profile). Its
+  memory stays: native code keeps data there and save states carry it.
+- **Hardware registers:** ~71k writes a second in battle, nearly all scratchpad DMA and D_STAT, each several lookups
+  in a hash map (~4% of the game thread's busy time). They now live in a flat table that behaves like the map
+  (absent registers stay absent; save states keep their format). Slow 128-bit writes and thread bookkeeping are each
+  under 1.5% of the game thread's busy time and were left.
 
 ## Order and decision points
 
