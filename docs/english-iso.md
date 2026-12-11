@@ -31,6 +31,14 @@ The tool:
    and all the others are byte-identical to the original;
 4. with `--bps`, writes the patch.
 
+The tool puts on the disc whatever the build folder holds, so a build made from only some catalogs still makes a
+working image, just a mostly Japanese one. To catch that, it lists the translated files a full build has and this
+folder lacks, with a likely reason for each, before it copies anything and again at the end: an archive for
+each catalog in `catalog.DOMAINS`, `UI/MAP.STR` when `images.json` exists, and the font. A full English build
+replaces 10 disc files and patches the ELF, which the read-back counts as "11 replaced, 152 byte-identical".
+"2 replaced" means the build had only `DLG.STR` and `INGAME.STR`. Players who apply the BPS patch never see this:
+the patch carries the whole build.
+
 Without `--out`, the image goes next to the original as `"<name> [en].iso"`. `--lang de` or `--build DIR` picks
 another translation. The tool reads whatever the build folder holds when it runs, so run it again after each
 `build.py`. A run takes about a minute: most of it is copying 3 GB and the two SHA-1 passes.

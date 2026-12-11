@@ -337,6 +337,43 @@ def gather(img, build):
     return changes, skipped
 
 
+def missing_parts(build, lang_dir):
+    """Translated files a full build has that this build folder lacks, each with a hint why: [(disc path, why)].
+    make_en_iso puts on the disc whatever the folder holds, so a build made from only some catalogs (or none of the
+    menu pictures) still makes a working image, just a mostly Japanese one."""
+    try:
+        import catalog  # tools/lang; only the patch tool's --apply runs without it
+    except ImportError:
+        return []
+    have, newest = set(), 0
+    for dirpath, _, names in os.walk(build):
+        for name in names:
+            newest = max(newest, os.path.getmtime(os.path.join(dirpath, name)))
+            have.add(os.path.relpath(os.path.join(dirpath, name), build).replace(os.sep, '/').upper())
+    out = []
+    for domain, archives in catalog.DOMAINS.items():
+        po = os.path.join(lang_dir, domain + '.po')
+        for archive in archives:
+            if ('JAPPACK/' + archive).upper() not in have:
+                why = ('no %s' % po) if not os.path.exists(po) else \
+                    ('%s.po is newer than the build; run build.py again' % domain
+                     if os.path.getmtime(po) > newest
+                     else 'nothing translated in %s.po, or build.py not run since' % domain)
+                out.append(('JAPPACK/' + archive, why))
+    if os.path.exists(os.path.join(lang_dir, 'images.json')) and 'JAPPACK/UI/MAP.STR' not in have:
+        out.append(('JAPPACK/UI/MAP.STR', 'menu pictures not redrawn: build.py needs Pillow and numpy'))
+    if have and 'RESOURCE/FONT/JAPFONT.XBF' not in have:
+        out.append(('RESOURCE/FONT/JAPFONT.XBF', 'the font build.py writes is missing; run build.py again'))
+    return out
+
+
+def warn_missing(missing):
+    if missing:
+        say('WARNING: the build folder has only part of the translation; these stay Japanese on the image:')
+        for path, why in missing:
+            say('  %-28s %s' % (path, why))
+
+
 def content(src):
     if isinstance(src, bytes):
         return src
@@ -741,6 +778,8 @@ def main():
     if img.size != img.volume_sectors * SECTOR:
         raise SystemExit('%s: %d bytes, but its volume is %d sectors' % (src, img.size, img.volume_sectors))
     known = check_original(src, img, args.force)
+    untranslated = missing_parts(build, os.path.join(ROOT, 'lang', args.lang))
+    warn_missing(untranslated)
     changes, skipped = gather(img, build)
     for rel in skipped:
         say('  not a disc file, left out: %s%s' % (rel, ' (read for ELF patches)' if rel == codepatch.NAME else ''))
@@ -763,6 +802,7 @@ def main():
                                'files': [p for p, *_ in layout]}, separators=(',', ':')).encode()
             make_bps(src, out, args.bps, img, layout, data_end, total, meta)
     img.close()
+    warn_missing(untranslated)
     say('Done in %.0f s: %s' % (time.time() - started, out))
 
 
