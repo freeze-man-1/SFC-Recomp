@@ -43,6 +43,24 @@ Without `--out`, the image goes next to the original as `"<name> [en].iso"`. `--
 another translation. The tool reads whatever the build folder holds when it runs, so run it again after each
 `build.py`. A run takes about a minute: most of it is copying 3 GB and the two SHA-1 passes.
 
+### Movie subtitles (optional)
+
+```bash
+python3 tools/make_en_iso.py "Spectral Force Chronicle (Japan).iso" --movie-subtitles
+```
+
+draws the translation's movie subtitles (`lang/<code>/build/SUBTITLES`, see [lang/README.md](../lang/README.md))
+into the movies on the image. A PS2 cannot overlay text or turn it off, so this is a choice made when the image is
+built: leave the option out for movies without subtitles. `--subtitle-position top` puts the text at the top of the
+picture instead of the bottom (the story movies are letterboxed, so the bottom places it in the black bar).
+
+Each subtitled movie is decoded, the subtitles drawn into its pictures with ffmpeg's libass, and the video encoded
+again as MPEG-2 at the same size and frame rate (`tools/lang/pssburn.py`). The new video is poured back into the
+movie's own video packets, so the file keeps its exact size and its place on the disc, and the sound and every pack
+header stay byte-identical. It needs ffmpeg with libass (Linux packages and the usual Windows builds have it) and
+takes a few seconds a movie. The re-encoded movies do not compress, so a BPS patch made with this option is about
+1.5 GB bigger; a patch for sharing is best made without it, and players add the subtitles to their own image.
+
 ### The English pack (one zip for every platform)
 
 ```bash

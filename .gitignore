@@ -45,3 +45,4 @@ __pycache__/
 /android/local.properties
 /bin/
 /dist/
+/lang/*/movies/

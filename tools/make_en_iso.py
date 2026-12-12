@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts a translation's game files into a copy of the original disc image, for a PS2 or a PS2 emulator.
 
-    python3 tools/make_en_iso.py ORIGINAL.iso [--lang en] [--out OUT.iso] [--bps PATCH.bps]
+    python3 tools/make_en_iso.py ORIGINAL.iso [--lang en] [--out OUT.iso] [--bps PATCH.bps] [--movie-subtitles]
     python3 tools/make_en_iso.py --apply PATCH.bps ORIGINAL.iso OUT.iso
     python3 tools/make_en_iso.py --unpack [--lang en]
 
@@ -19,10 +19,14 @@ How the image is rebuilt (docs/english-iso.md has more):
 - The game finds its files by name only (RenderWare's file server RTFSSIOP asks the CD driver; movies use
   sceCdSearchFile), so no sector numbers inside the game need changing.
 - Files in the build folder that are not on the disc (HDFONT.BIN: sharp glyphs for the PC renderer) are left out.
+- Movie subtitles (lang/<code>/build/SUBTITLES, from tools/lang/subtitles.py) are left out unless
+  --movie-subtitles is given: then each subtitled movie is decoded, the subtitles drawn into its pictures and the
+  video encoded again at the same file size (tools/lang/pssburn.py; it needs ffmpeg with libass). A PS2 cannot turn
+  such subtitles off, so this is the player's choice. The changed movies make a BPS patch about 1.5 GB bigger.
 - A build file stored as NAME.xz (to fit a file host's size limit) is unpacked to NAME first; --unpack does only that,
   for the PC port and Android, which read the build folder as it is.
 
-Only the Python standard library is needed (3.8 or later).
+Only the Python standard library is needed (3.8 or later), and ffmpeg for --movie-subtitles.
 """
 import argparse
 import hashlib
@@ -50,6 +54,8 @@ ELF_NAME = 'SLPM_659.67'
 ELF_PATCHES = []
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lang'))
 import codepatch  # noqa: E402
+import pssburn  # noqa: E402
+import subtitles  # noqa: E402
 
 
 def sectors(n):
@@ -330,6 +336,44 @@ def unpack_build(build):
             os.replace(part, target)
 
 
+def burn_movies(img, build, work, position):
+    """[(disc path, local file)]: the subtitled movies, burned into copies in work (pssburn.py)."""
+    sub_dir = os.path.join(build, 'SUBTITLES')
+    by_upper = {p.upper(): p for p in img.iso}
+    font = os.path.join(sub_dir, 'font.ttf')
+    out = []
+    names = []
+    for dirpath, _, files in os.walk(sub_dir):
+        for name in sorted(files):
+            if name.lower().endswith('.srt'):
+                rel = os.path.relpath(os.path.join(dirpath, name), sub_dir)[:-4].replace(os.sep, '/')
+                names.append(rel)
+    if not names:
+        raise SystemExit('%s has no subtitles; add lang/<code>/movies/*.srt and run tools/lang/build.py' % sub_dir)
+    for n, rel in enumerate(sorted(names), 1):
+        disc = by_upper.get(('MOVIE/%s.PSS' % rel).upper())
+        if disc is None:
+            say('  no movie MOVIE/%s.PSS on the disc; its subtitles are left out' % rel)
+            continue
+        say('  Movie subtitles %d/%d: %s' % (n, len(names), disc))
+        rec = img.iso[disc]
+        src = os.path.join(work, 'src.PSS')
+        dst = os.path.join(work, rel.replace('/', '_') + '.PSS')
+        with open(src, 'wb') as f:
+            img.f.seek(rec['lba'] * SECTOR)
+            left = rec['size']
+            while left:
+                b = img.f.read(min(left, 1 << 24))
+                f.write(b)
+                left -= len(b)
+        pssburn.burn(src, os.path.join(sub_dir, *(rel + '.srt').split('/')), dst,
+                     font if os.path.isfile(font) else None, position, work=os.path.join(work, 'tmp'))
+        out.append((disc, dst))
+    if os.path.exists(os.path.join(work, 'src.PSS')):
+        os.remove(os.path.join(work, 'src.PSS'))
+    return out
+
+
 def gather(img, build):
     """[(disc path, local file or bytes)] to put on the disc, and [paths] in the build that are not disc files."""
     by_upper = {p.upper(): p for p in img.iso}
@@ -340,6 +384,8 @@ def gather(img, build):
                 continue
             local = os.path.join(dirpath, name)
             rel = os.path.relpath(local, build).replace(os.sep, '/')
+            if rel.upper().startswith('SUBTITLES/'):  # the PC's movie subtitles; burn_movies() for the disc
+                continue
             disc = by_upper.get(rel.upper())
             if disc is None or disc == ELF_NAME:  # the ELF is changed only by patches, below
                 skipped.append(rel)
@@ -780,6 +826,11 @@ def main():
     ap.add_argument('--bps', help='also write a BPS patch from the original to the new image')
     ap.add_argument('--force', action='store_true', help='build even if the image is not the known dump '
                                                          '(every file must still match SLPM-65967)')
+    ap.add_argument('--movie-subtitles', action='store_true',
+                    help='draw the translation\'s movie subtitles into the movies (needs ffmpeg; cannot be turned '
+                         'off on the PS2)')
+    ap.add_argument('--subtitle-position', choices=('bottom', 'top'), default='bottom',
+                    help='where --movie-subtitles puts the text (default bottom)')
     ap.add_argument('--no-verify', action='store_true', help='skip reading the new image back')
     ap.add_argument('--unpack', action='store_true', help='only unpack the build folder\'s .xz files (for the PC port '
                                                           'and Android) and stop')
@@ -816,6 +867,12 @@ def main():
     changes, skipped = gather(img, build)
     for rel in skipped:
         say('  not a disc file, left out: %s%s' % (rel, ' (read for ELF patches)' if rel == codepatch.NAME else ''))
+    work = None
+    if args.movie_subtitles:
+        work = os.path.splitext(os.path.abspath(out))[0] + '.movies'
+        os.makedirs(work, exist_ok=True)
+        changes = sorted(changes + burn_movies(img, build, work, args.subtitle_position),
+                         key=lambda c: c[0])
     if img.udf is not None:
         missing = [p for p, _ in changes if p not in img.udf]
         if missing:
@@ -835,6 +892,8 @@ def main():
                                'files': [p for p, *_ in layout]}, separators=(',', ':')).encode()
             make_bps(src, out, args.bps, img, layout, data_end, total, meta)
     img.close()
+    if work:
+        shutil.rmtree(work, ignore_errors=True)
     warn_missing(untranslated)
     say('Done in %.0f s: %s' % (time.time() - started, out))
 

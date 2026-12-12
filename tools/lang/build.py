@@ -27,6 +27,7 @@ import hdfont  # noqa: E402
 import latinfont  # noqa: E402
 import images  # noqa: E402
 import codepatch  # noqa: E402
+import subtitles  # noqa: E402
 
 NBSP = 0x00a0
 
@@ -137,6 +138,12 @@ def main():
                     outputs.append((archive, pack))
     except ImportError:
         print('menu pictures stay Japanese: Python has no Pillow and numpy (pip install pillow numpy)')
+
+    # Movie subtitles (lang/<code>/movies/*.srt) to build/SUBTITLES; see subtitles.py.
+    n_subs, sub_problems = subtitles.build(lang_dir, out_dir, a.disc)
+    problems.extend(sub_problems)
+    if n_subs:
+        print('%d movies with subtitles' % n_subs)
 
     problems = list(dict.fromkeys(problems))
     for p in problems:

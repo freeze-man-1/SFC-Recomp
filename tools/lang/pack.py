@@ -14,6 +14,7 @@ itself:
     README.txt      optional, the translator's own notes (copied from lang/<code>/README.txt)
     images.json     optional, the menu words redrawn in pictures (lang/<code>/images.json, see images.py): only
                     coordinates and the translation
+    movies/*.srt    optional, subtitles for the movies (lang/<code>/movies, see subtitles.py), and movies/font.ttf
 
 `install` reads the Japanese from the player's own disc, puts each translation where its place and hash match,
 writes lang/<code>/*.po and runs build.py, which makes the game files under lang/<code>/build/. A pack made for
@@ -35,6 +36,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -43,12 +45,14 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catalog  # noqa: E402
 import extract  # noqa: E402
+import subtitles  # noqa: E402
 
 FORMAT = 1
 GAME = 'SLPM-65967'
 EXT = '.sfclang'
 CODE = re.compile(r'^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$')
 JAPANESE = re.compile(r'[　-ヿ㐀-䶿一-鿿豈-﫿＀-￯]')
+MOVIE_NAME = re.compile(r'^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)*$')
 MAX_PACK = 64 << 20  # a whole translation is a few MB; refuse anything far bigger
 
 
@@ -100,6 +104,16 @@ def export(a):
             for e in t.get('edits', []):
                 if JAPANESE.search(e.get('text', '')):
                     refused.append('images.json %s: %s contains Japanese characters' % (t.get('file'), e['box']))
+    movies = {}
+    for rel, p in subtitles.files(lang_dir).items():
+        text = open(p, encoding='utf-8').read()
+        try:
+            subtitles.parse(text)
+        except ValueError as e:
+            refused.append('movies/%s.srt: %s' % (rel, e))
+        if JAPANESE.search(text):
+            refused.append('movies/%s.srt contains Japanese characters' % rel)
+        movies[rel] = text
     for r in refused:
         print('refused:', r)
     if refused:
@@ -122,13 +136,20 @@ def export(a):
             z.write(readme, 'README.txt')
         if images:
             z.writestr('images.json', images)
-    print('%s: %d entries, %d bytes' % (out, len(entries), os.path.getsize(out)))
+        for rel, text in movies.items():
+            z.writestr('movies/%s.srt' % rel, text)
+        font = os.path.join(lang_dir, 'movies', 'font.ttf')
+        if movies and os.path.isfile(font):
+            z.write(font, 'movies/font.ttf')
+    print('%s: %d entries, %d movies with subtitles, %d bytes' % (out, len(entries), len(movies),
+                                                                  os.path.getsize(out)))
 
 
 # ------------------------------------------------------------------------------------------------ install
 
 def open_pack(src):
-    """(pack.ini dict, [entry], README text or None, images.json text or None) from a file or an https URL."""
+    """(pack.ini dict, [entry], README text or None, images.json text or None, {movie: subtitle text},
+    font.ttf bytes or None) from a file or an https URL."""
     if re.match(r'^[a-z]+://', src):
         if not src.startswith('https://'):
             fail('only https:// addresses are downloaded')
@@ -156,6 +177,18 @@ def open_pack(src):
             images = z.read('images.json').decode('utf-8') if 'images.json' in names else None
             if images is not None:
                 json.loads(images)
+            movies = {}
+            for n in names:
+                if n.startswith('movies/') and n.lower().endswith('.srt'):
+                    rel = n[len('movies/'):-4]
+                    if not MOVIE_NAME.match(rel):
+                        fail('the pack has a subtitle file with a strange name: %s' % n)
+                    movies[rel] = z.read(n).decode('utf-8')
+                    try:
+                        subtitles.parse(movies[rel])
+                    except ValueError:
+                        fail('the pack has a broken subtitle file: %s' % n)
+            font = z.read('movies/font.ttf') if 'movies/font.ttf' in names else None
     except zipfile.BadZipFile:
         fail('not a language pack (not a zip file)')
     except ValueError:
@@ -177,7 +210,7 @@ def open_pack(src):
         if not isinstance(e, dict) or not all(isinstance(e.get(k), str) for k in 'dcrht') \
                 or e['d'] not in catalog.DOMAINS:
             fail('the pack has a broken entry')
-    return ini, entries, readme, images
+    return ini, entries, readme, images, movies, font
 
 
 def describe(info, code):
@@ -190,7 +223,7 @@ def describe(info, code):
 
 
 def install(a):
-    ini, entries, readme, images = open_pack(a.pack)
+    ini, entries, readme, images, movies, font = open_pack(a.pack)
     code, name = ini['code'], ini.get('name') or ini['code']
     lang_dir = os.path.join(a.lang, code)
     if os.path.isdir(lang_dir):
@@ -250,6 +283,14 @@ def install(a):
             f.write(images)
     elif os.path.exists(path):
         os.remove(path)
+    movie_dir = os.path.join(lang_dir, 'movies')
+    if os.path.isdir(movie_dir):
+        shutil.rmtree(movie_dir)
+    for rel, text in movies.items():
+        subtitles.write(os.path.join(movie_dir, *(rel + '.srt').split('/')), subtitles.parse(text))
+    if movies and font:
+        with open(os.path.join(movie_dir, 'font.ttf'), 'wb') as f:
+            f.write(font)
 
     print('@@step Building the game files', flush=True)
     build = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build.py')
@@ -260,10 +301,11 @@ def install(a):
 
 
 def info(a):
-    ini, entries, readme, _ = open_pack(a.pack)
+    ini, entries, readme, _, movies, _ = open_pack(a.pack)
     for k, v in ini.items():
         print('%s = %s' % (k, v))
     print('entries in file = %d' % len(entries))
+    print('movies with subtitles = %d' % len(movies))
     if readme:
         print('\n' + readme)
 

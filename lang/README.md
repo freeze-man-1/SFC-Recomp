@@ -148,6 +148,28 @@ made smaller), so keep the box where the Japanese was: the game shows only that 
 found with fontconfig (DejaVu Sans by default) or in the Windows fonts folder; `"fonts"` in the file names others.
 Tools: `rwtex.py` (texture dictionaries), `images.py`.
 
+## Movie subtitles
+
+The story movies are spoken, with no text on screen. A translation can subtitle them with SubRip files in
+`lang/<code>/movies/`, named after the movie's place under `MOVIE/` on the disc:
+
+```
+lang/en/movies/0/2200300.srt        subtitles for MOVIE/0/2200300.PSS
+lang/en/movies/SKILL/0600300.srt    subtitles for MOVIE/SKILL/0600300.PSS
+lang/en/movies/font.ttf             optional: the letters to draw them with (default DejaVu Sans)
+```
+
+Times count from the movie's first picture. `build.py` checks the files and copies them, with the font, to
+`lang/<code>/build/SUBTITLES/`, which the PC, Android and browser versions read. There they are drawn over the movie,
+and F10 > Game > Movie subtitles (shown only when the language has subtitles) turns them off, puts them on the
+picture at the bottom or the top, or under the picture (the movie is then shown a little smaller), and sets their
+size. `python3 tools/lang/subtitles.py check en` lists the subtitled movies and any problems.
+
+A PS2 has no such overlay, so for the disc image the subtitles are drawn into the movies themselves, and only when
+the player asks for it: `tools/make_en_iso.py ... --movie-subtitles` (see
+[docs/english-iso.md](../docs/english-iso.md)). Language packs carry the `.srt` files and the font; like the
+catalogs, they must not hold Japanese text, so a pack is refused while a subtitle line still has some.
+
 ## How it works
 
 The game reads its text from UTF-16 files inside `.STR` archives under `JAPPACK/`. `build.py` copies an archive,

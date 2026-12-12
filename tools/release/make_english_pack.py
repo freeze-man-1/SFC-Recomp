@@ -9,7 +9,7 @@ Steps:
      measures the image (size, MD5, SHA-1, CRC-32) for the guide; the image itself is deleted afterwards unless
      --keep-iso names where to keep it;
   3. writes <out> (default dist/SFC-English-Pack.zip): README.txt (from english_pack_README.txt next to this file),
-     sfc-<lang>.bps, lang/<lang>/ (catalogs and build), tools/make_en_iso.py, tools/lang/, the disc's file list,
+     sfc-<lang>.bps, lang/<lang>/ (catalogs, movie subtitles and build), tools/make_en_iso.py, tools/lang/, the disc's file list,
      and the pictures in --screenshots.
 
 The pack holds game files rebuilt from the disc (the build folder) and the patch: it is for your own use and people
@@ -115,6 +115,8 @@ def main():
             if bps:
                 z.write(bps, '%s/sfc-%s.bps' % (top, a.lang))
             add_tree(z, build, '%s/lang/%s/build' % (top, a.lang))
+            if os.path.isdir(os.path.join(lang_dir, 'movies')):  # movie subtitles (tools/lang/subtitles.py)
+                add_tree(z, os.path.join(lang_dir, 'movies'), '%s/lang/%s/movies' % (top, a.lang))
             for name in sorted(os.listdir(lang_dir)):
                 p = os.path.join(lang_dir, name)
                 if os.path.isfile(p) and (name.endswith('.po') or name in ('images.json', 'language.ini')):

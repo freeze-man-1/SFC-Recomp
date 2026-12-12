@@ -1,6 +1,7 @@
 // Native disc file system: the game's RenderWare file calls (SIF RPC server 0x00525446) are answered on the host by
 // sfc::fs::Server (sfc_fs.h), so RTFSSIOP.IRX is never loaded onto the IOP. The EE-side client (0x213fa0-0x215270)
 // stays as it is; only the server behind the RPC changes. Contract: docs/native-fs-contract.md.
+#include "runtime/ps2_subtitles.h"
 #include "sfc_fs.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -108,6 +109,8 @@ namespace
             }
             uint32_t bytes = 0, sectors = 0;
             const int32_t fd = g_server->open(path, bytes, sectors);
+            if (fd >= 0)
+                ps2x::subtitles::noteFileOpened(path);
             if (fd < 0)
                 std::cerr << "[sfc-fs] open failed: " << path << std::endl;
             else if (g_trace)
@@ -321,6 +324,8 @@ void registerSfcFs(PS2Runtime &runtime)
             disc = sfc::fs::Disc::layered(pack, std::move(disc));
             std::cerr << "[sfc-fs] language " << code << ": files from " << pack.string() << " first" << std::endl;
             useLayout(runtime, pack);
+            // Movie subtitles (tools/lang/subtitles.py puts them there; ps2_subtitles.h).
+            ps2x::subtitles::setDirectory(pack / "SUBTITLES");
         }
         else
             std::cerr << "[sfc-fs] language " << code << " has no build at " << pack.string()

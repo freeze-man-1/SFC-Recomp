@@ -22,6 +22,7 @@ WHAT IS IN THIS ZIP
                           The PC port and the Android app read these. make_en_iso.py puts them into a disc image.
   lang/{lang}/*.po            The translation itself (edit these to change the text).
   lang/{lang}/images.json     Menu words that are pictures, redrawn in English.
+  lang/{lang}/movies/         English subtitles for the story movies and the special-move clips (.srt).
   tools/make_en_iso.py    Makes the English image, or applies the patch (Python 3.8+, nothing to install).
   tools/lang/             The translation tools and the font the English letters are drawn from (DejaVu Sans).
   launcher/data/          The list of the original disc's files, used to check your image.
@@ -48,6 +49,13 @@ Make an English disc image once, then play it anywhere a PS2 game runs.
           python3 tools/make_en_iso.py "Japanese.iso"
     The English image is written next to the original as "<name> [{lang}].iso". It copies, replaces the English
     files and reads every file back ("11 replaced, 152 byte-identical" is a complete English build).
+
+  Movie subtitles (optional): the patch leaves the movies as they are. To have English subtitles drawn into them,
+  build the image with  --movie-subtitles  added (needs ffmpeg; a few minutes more):
+          python3 tools/make_en_iso.py "Japanese.iso" --movie-subtitles
+    A PS2 cannot turn these subtitles off, so make the image without the option if you would rather not have them.
+    --subtitle-position top  puts them at the top instead. The PC port and the Android app show the same subtitles
+    over the movies, with a switch in F10 > Game.
 
   Then play it:
     - PCSX2 (Windows, macOS, Linux): add the English .iso to the game list.

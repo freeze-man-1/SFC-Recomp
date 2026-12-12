@@ -31,6 +31,8 @@ controller parts of the console are rewritten as native code, so the game runs l
   texture filtering, high-color rendering, and sharp redrawn text at high resolutions.
 - **English and other languages:** load a community language pack (`.sfclang`) in the launcher. Menus, battle
   words and story text are redrawn in the chosen language.
+- **Movie subtitles:** a language pack can carry subtitles for the story movies. Turn them on or off in F10 >
+  Game, and put them on the picture (bottom or top) or in a strip under it.
 - **Quality of life:** save states (F5 / F7), fast-forward up to 4x, keyboard and controller rebinding, and an
   options menu (F10) for everything, including a Performance tab.
 - **Linux and Windows,** with a launcher that copies your disc, checks it, builds the game and starts it.
