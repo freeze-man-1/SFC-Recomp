@@ -12,6 +12,13 @@ disc), the way tools/regen.sh does for development, then compiles the runtime wi
   6. copy the program (and the FFmpeg libraries, when used) to <out>
 
 Usage: build_game.py --elf <disc folder>/SLPM_659.67 [--out DIR] [--build-dir DIR] [--recomp PATH] [--jobs N] [--clean]
+       build_game.py --target android-arm64 --elf <disc folder>/SLPM_659.67 [--lang DIR] [--language CODE] [--out DIR]
+
+--target android-arm64 makes the game for 64-bit ARM Android phones and tablets ("PC builds, phone plays"): steps 1-4
+as above, then step 5 compiles it with the Android NDK (tools/setup/android.py; install-ndk downloads it) into a
+shared library, and step 6 packs that library, the disc's files and the language builds of --lang into one file for
+the phone, <out>/sfc-android.sfcgame (default out: game-android/). The Android app (android/) copies it in. Like the
+desktop game it is made from the player's own disc: never publish it.
 
 A build picks up where the last one stopped: steps 2-4 are skipped when they finished before from the same game
 program, tools, config and recompiler (<build dir>/sources.stamp), and the compiler only builds what is missing or
@@ -32,6 +39,9 @@ import shutil
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import android  # noqa: E402  (tools/setup/android.py)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PS2RECOMP = os.path.join(ROOT, "PS2Recomp")
@@ -270,17 +280,87 @@ def make_sources(local_elf, recomp):
     py("vu1/lift_all.py", local_elf, VU1_OUT)
 
 
+def android_ffmpeg(ndk, jobs):
+    """The movies' decoder for Android: deps/ffmpeg-android (the release carries it), else built here when this
+    system can (FFmpeg's configure needs a POSIX shell and make). None: the movies are skipped."""
+    d = os.path.join(ROOT, "deps", "ffmpeg-android")
+    if os.path.isfile(os.path.join(d, "lib", "libavcodec.a")):
+        return d
+    if WINDOWS or not shutil.which("make"):
+        print("no FFmpeg for Android (deps/ffmpeg-android): the game's movies will be skipped on the phone", flush=True)
+        return None
+    cmd = [sys.executable, os.path.join(ROOT, "tools", "release", "build_ffmpeg.py"), "--android", ndk, "--jobs", str(jobs)]
+    tarball = os.path.join(ROOT, "deps", "ffmpeg", "src", "ffmpeg-7.1.tar.xz")
+    if os.path.isfile(tarball):
+        cmd += ["--tarball", tarball]
+    run(cmd)
+    return d
+
+
+def configure_android(build_dir, env, ndk, ffmpeg_dir):
+    """The cross-compile for Android: the same sources, the NDK's compiler, SDL3 as the app's shared library."""
+    ffmpeg = [f"-DPS2X_ENABLE_FFMPEG=ON", f"-DPS2X_FFMPEG_DIR={ffmpeg_dir}".replace("\\", "/")] if ffmpeg_dir else ["-DPS2X_ENABLE_FFMPEG=OFF"]
+    cmd = [CMAKE, "-S", PS2RECOMP, "-B", build_dir] + android.cmake_args(ndk) + ffmpeg + [
+        "-DPS2X_BUILD_RECOMP=OFF", "-DPS2X_BUILD_ANALYZER=OFF", "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF",
+        "-DPS2X_HOST_BACKEND=sdl3", "-DPS2X_GLOB_CONFIGURE_DEPENDS=OFF",
+        "-DPS2X_ENABLE_AGRESSIVE_LOGS=OFF", "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+        "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g0 -DNDEBUG", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g0 -DNDEBUG"]
+    if not os.path.exists(os.path.join(build_dir, "CMakeCache.txt")):
+        if shutil.which("ninja", path=env.get("PATH")):
+            cmd += ["-G", "Ninja"]
+        elif WINDOWS:
+            fail("The Android build needs Ninja (the release carries it in deps/toolchain)")
+        else:
+            cmd += ["-G", "Unix Makefiles"]
+    run(cmd + fetchcontent_args(), env=env)
+
+
+def android_finish(build_dir, ndk, elf, out, lang_dir, language, t0):
+    """Step 6 for Android: the stripped library and the disc's files in one file for the phone."""
+    step(6, "Packing the game file for the phone")
+    lib = None
+    for p in glob.glob(os.path.join(build_dir, "**", android.LIBRARY), recursive=True):
+        lib = p
+    if not lib:
+        fail(f"{android.LIBRARY} was not built")
+    staging = os.path.join(build_dir, "package")
+    os.makedirs(staging, exist_ok=True)
+    stripped = os.path.join(staging, android.LIBRARY)
+    strip = android.strip_tool(ndk)
+    if strip:
+        run([strip, "--strip-unneeded", "-o", stripped, lib])
+    else:
+        shutil.copy2(lib, stripped)
+    out = os.path.abspath(out)
+    dest = os.path.join(out, "sfc-android.sfcgame")
+    m = android.pack(stripped, os.path.dirname(elf), dest, lang_dir, language)
+    print(f"{m['files']} files, {m['bytes'] // 1000000} MB; language {m['language']}", flush=True)
+    print(f"built in {int(time.time() - t0) // 60} min", flush=True)
+    print(f"@@done {dest}", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--elf", required=True, help=f"the game's {ELF_NAME} (in the disc folder)")
-    ap.add_argument("--out", default=os.path.join(ROOT, "game"), help="where the finished program goes")
-    ap.add_argument("--build-dir", default=os.path.join(ROOT, "build", "game"))
+    ap.add_argument("--target", choices=["native", "android-arm64"], default="native",
+                    help="native: this computer (default); android-arm64: the game file for an Android phone")
+    ap.add_argument("--out", help="where the finished program goes (default: game/, or game-android/ for Android)")
+    ap.add_argument("--build-dir", help="default: build/game, or build/game-android-arm64 for Android")
+    ap.add_argument("--lang", help="Android: the language folder whose builds go along (the launcher's)")
+    ap.add_argument("--language", help="Android: the language the phone starts in (default: ja, the original Japanese)")
+    ap.add_argument("--reuse-sources", action="store_true",
+                    help="Android, for development: use the C++ already placed in PS2Recomp (tools/regen.sh's) as it is")
     ap.add_argument("--recomp", help="a prebuilt ps2_recomp (the release has one in bin/)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--skip-elf-check", action="store_true", help="build from a different revision of the ELF")
     ap.add_argument("--clean", action="store_true", help="redo every step instead of continuing the last build")
     a = ap.parse_args()
     t0 = time.time()
+    to_android = a.target == "android-arm64"
+    if not a.out:
+        a.out = os.path.join(ROOT, "game-android" if to_android else "game")
+    if not a.build_dir:
+        a.build_dir = os.path.join(ROOT, "build", "game-android-arm64" if to_android else "game")
     if os.environ.get("SFC_LAUNCHER") and hasattr(os, "setpgrp"):
         os.setpgrp()  # the launcher's Cancel kills this process group: CMake, Ninja and the compilers with it
 
@@ -302,8 +382,14 @@ def main():
     CMAKE = shutil.which("cmake", path=env.get("PATH"))  # by full path: Windows looks up programs in our own PATH
     if not CMAKE:
         fail("cmake is not installed (see the README's build requirements)")
-    if platform.machine().lower() not in ("x86_64", "amd64"):
+    if not to_android and platform.machine().lower() not in ("x86_64", "amd64"):
         fail("the runtime needs an x86-64 processor with AVX2")
+    ndk = None
+    if to_android:
+        ndk = android.find_ndk()
+        if not ndk:
+            fail("The Android NDK is not installed (tools/setup/android.py install-ndk downloads it).")
+        print(f"using the Android NDK in {ndk}", flush=True)
 
     # The scripts read the ELF from iso/ (tools/native/leaf.py, tools/fill_gaps.py).
     os.makedirs(os.path.join(ROOT, "iso"), exist_ok=True)
@@ -323,16 +409,28 @@ def main():
         print("FFmpeg development files not found: the game's movies will be skipped", flush=True)
     build_dir = os.path.abspath(a.build_dir)
     fix_future_times([os.path.join(ROOT, d) for d in ("PS2Recomp", "deps", "tools", "config", "overrides", "docs")])
-    stamp = os.path.join(build_dir, "sources.stamp")
+    # The sources are shared by both targets (they are placed in PS2Recomp's tree): one stamp, in the desktop build.
+    host_build_dir = os.path.join(ROOT, "build", "game") if to_android else build_dir
+    stamp = os.path.join(host_build_dir, "sources.stamp")
     if a.clean:
         shutil.rmtree(build_dir, ignore_errors=True)
+        if os.path.exists(stamp):
+            os.remove(stamp)
+
+    if to_android and a.reuse_sources:
+        if not sources_present():
+            fail("--reuse-sources: no recompiled sources in PS2Recomp (run tools/regen.sh or a normal build first)")
+        step(5, "Compiling for Android, 64-bit ARM (this takes a while)")
+        configure_android(build_dir, env, ndk, android_ffmpeg(ndk, a.jobs))
+        build(build_dir, "ps2EntryRunner", a.jobs, env)
+        return android_finish(build_dir, ndk, elf, a.out, a.lang, a.language, t0)
 
     step(1, "Configuring the build")
     recomp = a.recomp or (os.path.join(ROOT, "bin", "ps2_recomp" + EXE) if os.path.isfile(os.path.join(ROOT, "bin", "ps2_recomp" + EXE)) else None)
-    configure(build_dir, env, ffmpeg, build_recomp=not recomp)
+    configure(host_build_dir, env, ffmpeg, build_recomp=not recomp)
     if not recomp:
-        build(build_dir, "ps2_recomp", a.jobs, env)
-        recomp = find_program(build_dir, "ps2_recomp")
+        build(host_build_dir, "ps2_recomp", a.jobs, env)
+        recomp = find_program(host_build_dir, "ps2_recomp")
         if not recomp:
             fail("ps2_recomp was not built")
 
@@ -343,9 +441,15 @@ def main():
         if os.path.exists(stamp):
             os.remove(stamp)
         make_sources(local_elf, recomp)
-        os.makedirs(build_dir, exist_ok=True)
+        os.makedirs(host_build_dir, exist_ok=True)
         with open(stamp, "w", encoding="utf-8") as f:
             f.write(key + "\n")
+
+    if to_android:
+        step(5, "Compiling for Android, 64-bit ARM (this takes a while)")
+        configure_android(build_dir, env, ndk, android_ffmpeg(ndk, a.jobs))
+        build(build_dir, "ps2EntryRunner", a.jobs, env)
+        return android_finish(build_dir, ndk, elf, a.out, a.lang, a.language, t0)
 
     step(5, "Compiling (this takes a while)")
     configure(build_dir, env, ffmpeg, build_recomp=not a.recomp and not os.path.isfile(os.path.join(ROOT, "bin", "ps2_recomp" + EXE)))  # again: the lifted files are listed while configuring

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app's icon: "Change game file" opens the setup screen instead of the game. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="choose_game_file"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_choose_short"
+        android:shortcutLongLabel="@string/shortcut_choose_long">
+        <intent
+            android:action="io.github.freeze_man_1.sfcrecomp.CHOOSE_GAME_FILE"
+            android:targetPackage="io.github.freeze_man_1.sfcrecomp"
+            android:targetClass="io.github.freeze_man_1.sfcrecomp.SetupActivity" />
+    </shortcut>
+</shortcuts>

@@ -8,6 +8,7 @@
 //
 // Command line (also used by tests): --extract <iso> <dir>, --check <dir>, --hash-tree <dir> (prints a manifest).
 // --prepare [--game=<iso or folder>] is RecompLauncher's setup step (recomplauncher.json), without a window.
+// --make-android [--install-ndk] makes the game file for the Android app (docs/android.md), without a window.
 #include "game_files.h"
 #include "runtime/ps2_settings.h"
 
@@ -237,6 +238,9 @@ namespace
         SDL_Process *webServer = nullptr; // tools/web/serve.py on 127.0.0.1, while the launcher is open
         std::string webServerLanguage;    // the language it offers
         std::string webError;
+        Job androidJob;
+        bool androidAskBuild = false; // "Make the Android game file?" is open
+        bool androidAskNdk = false;   // "Download the Android NDK?" is open
         char packUrl[512] = "";
         std::string removeCode; // language waiting for "Remove?" to be confirmed
         std::optional<std::pair<std::string, std::string>> replaceAsk; // {pack source, question} from pack.py
@@ -676,6 +680,55 @@ namespace
         return true;
     }
 
+    // ---- Android ------------------------------------------------------------------------------------------------
+    // "PC builds, phone plays": build_game.py --target android-arm64 compiles the same code for 64-bit ARM Android with
+    // the NDK (tools/setup/android.py downloads it when the player agrees) and packs one file for the phone. The app
+    // (a separate download, with no game in it) copies that file in. Made from the player's disc: it stays theirs.
+
+    fs::path androidOut(const App &app) { return app.root / "game-android"; }
+
+    fs::path androidFile(const App &app) { return androidOut(app) / "sfc-android.sfcgame"; }
+
+    void startAndroidBuild(App &app, bool installNdk)
+    {
+        const auto python = pythonCommand(app.root);
+        app.androidJob.start("Making the Android game file", [&app, python, installNdk](Job &job) {
+            if (python.empty())
+                return job.finish(false, "Python 3 was not found. Install it (python.org), then try again.");
+            const std::string tool = pathToUtf8(app.root / "tools" / "setup" / "android.py");
+            std::string done, error;
+            if (installNdk)
+            {
+                const int rc = runPython(job, python, {tool, "install-ndk"}, done, error);
+                if (job.progress.cancel)
+                    return job.finish(false, "Cancelled.");
+                if (rc != 0)
+                    return job.finish(false, error.empty() ? "Installing the Android NDK failed; see the log." : error);
+            }
+            done.clear();
+            const int check = runPython(job, python, {tool, "check"}, done, error);
+            if (check == 2 && error.find("NDK") != std::string::npos)
+            {
+                app.androidAskNdk = true; // the player decides whether to download it
+                return job.finish(false, "");
+            }
+            if (check != 0)
+                return job.finish(false, error.empty() ? "The Android build cannot start; see the log." : error);
+            done.clear();
+            const int rc = runPython(job, python,
+                                     {pathToUtf8(app.root / "tools" / "setup" / "build_game.py"), "--target", "android-arm64",
+                                      "--elf", pathToUtf8(discDir() / settings().get("game.elf", kElf)),
+                                      "--out", pathToUtf8(androidOut(app)), "--lang", pathToUtf8(langDir()),
+                                      "--language", settings().get("game.language", "ja")},
+                                     done, error);
+            if (job.progress.cancel)
+                return job.finish(false, "Cancelled.");
+            if (rc != 0 || done.empty())
+                return job.finish(false, error.empty() ? "The Android build failed (exit " + std::to_string(rc) + "); see the log." : error);
+            job.finish(true, "Made " + done + ". Copy it to your phone or tablet and choose it in the app.");
+        });
+    }
+
     void SDLCALL onDialog(void *user, const char *const *files, int filter)
     {
         (void)filter;
@@ -837,6 +890,119 @@ namespace
         }
     }
 
+    void drawAndroid(App &app, bool otherBusy)
+    {
+        Job &job = app.androidJob;
+        const bool busy = job.running;
+        if (!ImGui::CollapsingHeader("6. Android phone or tablet (optional, experimental)", busy ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+            return;
+        ImGui::TextWrapped("Plays the game on a 64-bit Android device (Android 8 or later, OpenGL ES 3.0). This computer "
+                           "compiles the game for it from your disc and makes one file to copy to the device (about 3 GB). "
+                           "Install the SFC-Recomp Android app (it holds no game), then choose that file in it. "
+                           "This needs the Android NDK (the launcher can download it) and takes from about 20 minutes "
+                           "to an hour. The language chosen in step 3 goes along.");
+        std::error_code ec;
+        const bool made = fs::is_regular_file(androidFile(app), ec);
+        ImGui::BeginDisabled(busy || otherBusy || app.files != App::Files::Ready);
+        if (ImGui::Button(made ? "Remake the Android game file..." : "Make the Android game file..."))
+            app.androidAskBuild = true;
+        ImGui::EndDisabled();
+        if (busy)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel##android"))
+            {
+                job.progress.cancel = true;
+                job.killTree();
+            }
+        }
+        if (made && !busy)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Open its folder"))
+                SDL_OpenURL(("file:///" + pathToUtf8(androidOut(app))).c_str());
+            note(pathToUtf8(androidFile(app)) + " (" + humanSize(fs::file_size(androidFile(app), ec)) +
+                 "). Made from your disc: copy it only to your own devices, never share it.");
+        }
+        if (busy)
+        {
+            {
+                std::lock_guard lock(job.mutex);
+                ImGui::TextUnformatted(job.step.c_str());
+            }
+            progressBar(job);
+        }
+        else
+            drawResult(job);
+        bool hasLog;
+        {
+            std::lock_guard lock(job.mutex);
+            hasLog = !job.log.empty();
+        }
+        if (hasLog && ImGui::TreeNode("Android build log"))
+        {
+            ImGui::BeginChild("androidlog", ImVec2(0, 220), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+            {
+                std::lock_guard lock(job.mutex);
+                ImGuiListClipper clip;
+                clip.Begin(static_cast<int>(job.log.size()));
+                while (clip.Step())
+                    for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i)
+                        ImGui::TextUnformatted(job.log[static_cast<size_t>(i)].c_str());
+            }
+            if (busy)
+                ImGui::SetScrollHereY(1.0f);
+            ImGui::EndChild();
+            ImGui::TreePop();
+        }
+
+        if (app.androidAskBuild)
+            ImGui::OpenPopup("Make the Android game file?");
+        if (ImGui::BeginPopupModal("Make the Android game file?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextUnformatted("The game is compiled once more, for 64-bit ARM Android, and packed with your disc's files.");
+            ImGui::TextUnformatted("It is made from your disc, so it is yours alone: never upload or share it.");
+            ImGui::TextUnformatted("This takes from about 20 minutes to an hour and about 4 GB of disk space.");
+            if (ImGui::Button("Make it"))
+            {
+                app.androidAskBuild = false;
+                startAndroidBuild(app, false);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Not now##android"))
+            {
+                app.androidAskBuild = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        if (app.androidAskNdk && !busy)
+            ImGui::OpenPopup("Download the Android NDK?");
+        if (ImGui::BeginPopupModal("Download the Android NDK?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextUnformatted("The game is compiled for Android with Google's Android NDK, which is not installed.");
+            ImGui::TextWrapped("Download it now from dl.google.com into %s? About 750 MB to download and 2 GB on disk.",
+                               pathToUtf8(app.root / "deps" / "android-ndk").c_str());
+            ImGui::TextUnformatted("The NDK comes under Google's Android SDK License Agreement:");
+            ImGui::TextLinkOpenURL("developer.android.com/studio/terms", "https://developer.android.com/studio/terms");
+            ImGui::TextUnformatted("Or install the NDK yourself (r27 or later) and set ANDROID_NDK_HOME.");
+            if (ImGui::Button("Accept, download and build"))
+            {
+                app.androidAskNdk = false;
+                startAndroidBuild(app, true);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel##ndk"))
+            {
+                app.androidAskNdk = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+
     void drawUi(App &app, SDL_Window *window)
     {
         {
@@ -927,7 +1093,8 @@ namespace
             ImGui::TextWrapped("Built: %s", pathToUtf8(programPath()).c_str());
             ImGui::PopStyleColor();
         }
-        ImGui::BeginDisabled(filesBusy || buildBusy || langBusy || app.webJob.running || app.files != App::Files::Ready);
+        ImGui::BeginDisabled(filesBusy || buildBusy || langBusy || app.webJob.running || app.androidJob.running ||
+                             app.files != App::Files::Ready);
         if (ImGui::Button(programBuilt() ? "Rebuild" : "Build"))
             startBuild(app);
         ImGui::EndDisabled();
@@ -1105,7 +1272,8 @@ namespace
              "F5 / F7 save / load a state.");
         if (!app.launchError.empty())
             ImGui::TextColored(colors[3], "%s", app.launchError.c_str());
-        drawWeb(app, filesBusy || buildBusy || langBusy);
+        drawWeb(app, filesBusy || buildBusy || langBusy || app.androidJob.running);
+        drawAndroid(app, filesBusy || buildBusy || langBusy || app.webJob.running);
         note("Settings: " + pathToUtf8(ps2x::settings::settingsPath()));
         ImGui::End();
     }
@@ -1427,6 +1595,45 @@ namespace
             }
             std::printf("%s: %s\n", app.webJob.success ? "ok" : "FAILED", app.webJob.result.c_str());
             return app.webJob.success ? 0 : 1;
+        }
+        if (cmd == "--make-android" && (argc == 2 || (argc == 3 && std::string(argv[2]) == "--install-ndk")))
+        {
+            // What "Make the Android game file" does, without the window.
+            std::string error;
+            if (!game_files::loadManifest(manifestPath, app.manifest, error))
+            {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 2;
+            }
+            refreshFiles(app);
+            if (app.files != App::Files::Ready)
+            {
+                std::fprintf(stderr, "game files not ready: %s\n", app.filesMessage.c_str());
+                return 2;
+            }
+            startAndroidBuild(app, argc == 3);
+            size_t shown = 0;
+            while (app.androidJob.running)
+            {
+                SDL_Delay(200);
+                std::lock_guard lock(app.androidJob.mutex);
+                for (; shown < app.androidJob.log.size(); ++shown)
+                    std::printf("%s\n", app.androidJob.log[shown].c_str());
+                std::fflush(stdout);
+            }
+            if (app.androidJob.thread.joinable())
+                app.androidJob.thread.join();
+            std::lock_guard lock(app.androidJob.mutex);
+            for (; shown < app.androidJob.log.size(); ++shown)
+                std::printf("%s\n", app.androidJob.log[shown].c_str());
+            if (app.androidAskNdk)
+            {
+                std::printf("The Android NDK is not installed (add --install-ndk to download it; terms: "
+                            "https://developer.android.com/studio/terms)\n");
+                return 3;
+            }
+            std::printf("%s: %s\n", app.androidJob.success ? "ok" : "FAILED", app.androidJob.result.c_str());
+            return app.androidJob.success ? 0 : 1;
         }
         if (cmd == "--add-language" && (argc == 3 || (argc == 4 && std::string(argv[3]) == "--replace")))
         {

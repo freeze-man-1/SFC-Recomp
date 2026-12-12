@@ -4,6 +4,11 @@
 # the game from their disc (tools/setup/build_game.py, started from the launcher). tools/release/check_no_game_data.py
 # runs on both repositories before the build and on each bundle before it is uploaded.
 #
+# The Android app (android/) holds no game either: SDL 3's Java glue and libSDL3.so, and a screen that copies in the
+# game file the player's PC makes (docs/android.md). Release signing: the secrets SFC_ANDROID_KEYSTORE_BASE64,
+# SFC_ANDROID_KEYSTORE_PASSWORD, SFC_ANDROID_KEY_ALIAS and SFC_ANDROID_KEY_PASSWORD; without them the APK is signed
+# with a throw-away debug key (it installs, but a later APK signed differently cannot update it).
+#
 # The runtime lives in a PS2Recomp fork, checked out at the commit in ps2recomp.ref. Set the repository variable
 # PS2RECOMP_REPOSITORY (Settings > Secrets and variables > Actions > Variables) to "<owner>/<repo>" of that fork.
 name: release
@@ -64,7 +69,7 @@ jobs:
           if-no-files-found: error
 
   bundle:
-    needs: ffmpeg-wasm
+    needs: [ffmpeg-wasm, android]
     strategy:
       fail-fast: false
       matrix:
@@ -165,6 +170,11 @@ jobs:
           name: ffmpeg-wasm
           path: deps/ffmpeg-wasm
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: ffmpeg-android
+          path: deps/ffmpeg-android
+
       - name: Configure PS2Recomp (recompiler and runtime, no game)
         shell: bash
         run: |
@@ -206,7 +216,8 @@ jobs:
           python tools/release/make_bundle.py --out "dist/$name" $toolchain \
             --launcher "build/launcher/sfc-launcher${{ matrix.exe }}" \
             --recomp "build/ps2recomp/ps2xRecomp/ps2_recomp${{ matrix.exe }}" \
-            --deps build/ps2recomp/_deps --ffmpeg deps/ffmpeg --ffmpeg-wasm deps/ffmpeg-wasm --archive "$name"
+            --deps build/ps2recomp/_deps --ffmpeg deps/ffmpeg --ffmpeg-wasm deps/ffmpeg-wasm \
+            --ffmpeg-android deps/ffmpeg-android --archive "$name"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -216,9 +227,125 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
 
+  # The game-less Android app, and a check that PS2Recomp's runtime compiles for 64-bit ARM Android (the player's PC
+  # compiles it into the game file with the code made from their disc).
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      PS2RECOMP_REPOSITORY: ${{ vars.PS2RECOMP_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the PS2Recomp revision
+        id: fork
+        run: |
+          if [ -z "$PS2RECOMP_REPOSITORY" ]; then
+            echo "::error::Set the PS2RECOMP_REPOSITORY variable to the PS2Recomp fork (owner/repo)"; exit 1
+          fi
+          echo "ref=$(grep -v '^#' ps2recomp.ref | head -n1 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.PS2RECOMP_REPOSITORY }}
+          ref: ${{ steps.fork.outputs.ref }}
+          path: PS2Recomp
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      # The SDL release PS2Recomp's build uses (ps2xRuntime/CMakeLists.txt): the app's libSDL3.so and the game
+      # library the player's PC builds must agree.
+      - name: SDL 3
+        run: git clone --depth 1 --branch release-3.2.8 https://github.com/libsdl-org/SDL.git deps/fetchcontent/sdl3-src
+
+      - name: Version
+        id: version
+        run: |
+          v="${GITHUB_REF_NAME#v}"; [[ "$GITHUB_REF" == refs/tags/v* ]] || v="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          echo "SFC_VERSION=$v" >> "$GITHUB_ENV"
+          echo "SFC_ANDROID_VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SFC_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "SFC_ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No SFC_ANDROID_KEYSTORE_BASE64 secret: the APK is signed with a debug key"
+          fi
+
+      - name: Build the APK
+        env:
+          SFC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SFC_ANDROID_KEYSTORE_PASSWORD }}
+          SFC_ANDROID_KEY_ALIAS: ${{ secrets.SFC_ANDROID_KEY_ALIAS }}
+          SFC_ANDROID_KEY_PASSWORD: ${{ secrets.SFC_ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/sfc-recomp-android-arm64.apk
+
+      - name: Nothing of the game in the APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk" && unzip -q dist/sfc-recomp-android-arm64.apk -d "$RUNNER_TEMP/apk"
+          python3 tools/release/check_no_game_data.py "$RUNNER_TEMP/apk"
+
+      # Gradle installed the NDK the app asks for (android/app/build.gradle ndkVersion); tools/setup/android.py finds it
+      # through ANDROID_HOME as the player's build would.
+      - name: The runtime compiles for Android (no game)
+        run: |
+          sudo apt-get install -y ninja-build
+          ndk=$(python3 -c "import sys; sys.path.insert(0, 'tools/setup'); import android; print(android.find_ndk() or '')")
+          [ -n "$ndk" ] || { echo "::error::no NDK found"; exit 1; }
+          args=$(python3 -c "import sys, shlex; sys.path.insert(0, 'tools/setup'); import android; print(' '.join(shlex.quote(a) for a in android.cmake_args('$ndk')))")
+          eval cmake -S PS2Recomp -B build/android -G Ninja $args -DCMAKE_BUILD_TYPE=Release \
+            -DPS2X_BUILD_RECOMP=OFF -DPS2X_BUILD_ANALYZER=OFF -DPS2X_BUILD_TEST=OFF -DPS2X_BUILD_STUDIO=OFF \
+            -DPS2X_HOST_BACKEND=sdl3 -DPS2X_ENABLE_FFMPEG=OFF -DFETCHCONTENT_SOURCE_DIR_SDL3="$PWD/deps/fetchcontent/sdl3-src"
+          cmake --build build/android --target ps2_runtime --parallel -- -k 0
+
+      # The movies' decoder for the Android game file, as static libraries: the bundles carry it (deps/ffmpeg-android),
+      # since a Windows PC cannot run FFmpeg's configure.
+      - name: Cache FFmpeg for Android
+        id: ffmpeg-android-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: deps/ffmpeg-android
+          key: ffmpeg-android-${{ hashFiles('tools/release/build_ffmpeg.py') }}
+
+      - name: Build FFmpeg for Android
+        if: steps.ffmpeg-android-cache.outputs.cache-hit != 'true'
+        run: |
+          ndk=$(python3 -c "import sys; sys.path.insert(0, 'tools/setup'); import android; print(android.find_ndk() or '')")
+          python3 tools/release/build_ffmpeg.py --android "$ndk" --jobs 4
+
+      - name: Save FFmpeg for Android
+        if: steps.ffmpeg-android-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: deps/ffmpeg-android
+          key: ${{ steps.ffmpeg-android-cache.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sfc-recomp-android
+          path: dist/sfc-recomp-android-arm64.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-android
+          path: deps/ffmpeg-android
+          if-no-files-found: error
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: bundle
+    needs: [bundle, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -236,5 +363,8 @@ jobs:
             The launcher, the recompiler and the sources to build the game. Nothing of the game is included:
             you need your own copy of Spectral Force Chronicle (Japan, SLPM-65967). Start sfc-launcher, choose
             your disc image, then Build and Play. See docs/release.md.
+
+            sfc-recomp-android-arm64.apk is the Android app, also without the game: the launcher on your PC makes
+            the game file it needs from your disc ("Make the Android game file"). See docs/android.md.
 
             sfc-recomp is an unofficial, fan-made project. It is not affiliated with, endorsed by or sponsored by Idea Factory. Spectral Force and Spectral Force Chronicle are trademarks of their owner and are used here only to say which game this works with.

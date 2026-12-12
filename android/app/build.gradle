@@ -1,0 +1,87 @@
+// The game-less Android app: SDL 3's Java glue and libSDL3.so, and a setup screen that copies in the game file the
+// player's PC made (tools/setup/build_game.py --target android-arm64). No game code or data is in the APK.
+plugins {
+    id 'com.android.application'
+}
+
+def sdl3Dir = file(project.findProperty('sdl3.dir') ?: "${rootDir}/../deps/fetchcontent/sdl3-src")
+if (!new File(sdl3Dir, 'android-project/app/src/main/java/org/libsdl/app/SDLActivity.java').exists()) {
+    throw new GradleException("SDL 3 source not found in ${sdl3Dir}: clone https://github.com/libsdl-org/SDL " +
+            "(tag release-3.2.8) there, or pass -Psdl3.dir=<folder>")
+}
+// The ABIs to build libSDL3.so for. The game file is arm64-v8a only; an x86_64 emulator runs that APK through its
+// ARM translation.
+def abis = (project.findProperty('sfc.abis') ?: 'arm64-v8a').split(',')
+
+// Release signing from the environment (CI secrets); without it, the debug key signs (fine for trying it out, but an
+// APK signed by another key cannot update it).
+def keystore = System.getenv('SFC_ANDROID_KEYSTORE')
+
+android {
+    namespace 'io.github.freeze_man_1.sfcrecomp'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'io.github.freeze_man_1.sfcrecomp'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('SFC_ANDROID_VERSION_CODE') ?: '1') as int)
+        versionName System.getenv('SFC_VERSION') ?: 'dev'
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DSDL3_SOURCE_DIR=${sdl3Dir}", '-DANDROID_STL=c++_static'
+                targets 'SDL3-shared'
+            }
+        }
+        ndk {
+            abiFilters(*abis)
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('SFC_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SFC_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('SFC_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += new File(sdl3Dir, 'android-project/app/src/main/java')
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'jni/CMakeLists.txt'
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}

@@ -30,6 +30,8 @@ NAME_RULES = [
     (re.compile(r"(^|/)mc[01]/"), "memory card folder"),
     (re.compile(r"\.pot?$", re.I), "translation catalog (quotes the game's script)"),
     (re.compile(r"\.sfclang$", re.I), "language pack (published on its own, never with the release)"),
+    (re.compile(r"\.sfcgame$", re.I), "Android game file (made from the player's disc)"),
+    (re.compile(r"(^|/)libsfcgame\.so$"), "the game compiled for Android"),
     (re.compile(r"(^|/)lang/[^/]+/build/"), "built language pack"),
     (re.compile(r"_0x[0-9a-f]{5,8}\.(cpp|h|inc)$", re.I), "recompiled game function"),
     (re.compile(r"(^|/)ps2_recompiled_(functions|stubs)\.(h|cpp)$"), "recompiled function table"),

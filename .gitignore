@@ -35,5 +35,13 @@ __pycache__/
 # Builds: the launcher, and the game built on this machine by tools/setup/build_game.py
 /build/
 /game/
+/game-android/
+*.sfcgame
+# Android app build output (android/)
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/local.properties
 /bin/
 /dist/

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SFC Recomp</string>
+    <string name="shortcut_choose_short">Change game file</string>
+    <string name="shortcut_choose_long">Choose another game file</string>
+    <string name="setup_title">Spectral Force Chronicle (recompiled)</string>
+    <string name="setup_intro">This app holds no game. Your PC makes the game from your own copy of Spectral Force Chronicle (Japan, SLPM-65967): in the SFC-Recomp launcher, build the game, then press \"Make the Android game file\" in the Android section.\n\nCopy the file it makes (sfc-android.sfcgame, about 3 GB) to this device, for example over USB into Download, then choose it below. It is copied into the app; you can delete the copy you made afterwards.</string>
+    <string name="setup_choose">Choose the game file…</string>
+    <string name="setup_play">Play</string>
+    <string name="setup_cancel">Cancel</string>
+    <string name="setup_ready">The game file is in place.</string>
+    <string name="setup_copying">Copying the game file: %1$d of %2$d MB</string>
+    <string name="setup_checking">Reading the game file…</string>
+    <string name="setup_done">Done.</string>
+    <string name="setup_where">Saves, save states, settings and the log (sfc-game.log) are in %1$s</string>
+    <string name="setup_note">sfc-recomp is an unofficial, fan-made project. It is not affiliated with, endorsed by or sponsored by Idea Factory.</string>
+</resources>

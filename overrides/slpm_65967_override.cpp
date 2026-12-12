@@ -4,6 +4,8 @@
 #include "ps2_runtime.h"
 #include "ps2_sif_module_hle.h"
 #include "ps2_stubs.h"
+#include "ps2_host_backend.h"
+#include "runtime/ps2_movie.h"
 #include "runtime/ee_scheduler.h"
 
 #include <atomic>
@@ -322,6 +324,36 @@ namespace
         g_movieSkipOriginal(rdram, ctx, runtime);
     }
 
+    // Story scenes, for the touch controls (ps2x::host::setStoryScene hides them until the screen is touched).
+    // RunFrame 0x103718 gets the framework (0x87c5c0, docs/battle-formulas.md); framework+56 is the game object
+    // (0xbb5600 from the title on). Its +0xB0 is the mode: 1 while a story scene plays (the field engine's talk
+    // after a battle), 2 in battle, 0 on the base menus; checked against ~70 save states on 2026-12-11. Read once per
+    // vertical blank. PS2X_SCENE_LOG=1 logs each mode change.
+    constexpr uint32_t kFramework = 0x0087C5C0u;
+    constexpr uint32_t kModeStory = 1u;
+
+    void watchStoryScene(PS2Runtime &runtime)
+    {
+        static const bool s_log = std::getenv("PS2X_SCENE_LOG") != nullptr;
+        static uint32_t s_mode = ~0u;
+        const uint8_t *ram = runtime.memory().getRDRAM();
+        const auto read = [&](uint32_t a) {
+            uint32_t v;
+            std::memcpy(&v, ram + (a & 0x01FFFFFCu), sizeof(v));
+            return v;
+        };
+        uint32_t scene = read(kFramework + 56u) & 0x1FFFFFFFu;
+        const uint32_t mode = (scene >= 0x00100000u && scene + 0x100u <= 0x02000000u) ? read(scene + 0xB0u) : ~0u;
+        if (mode == s_mode)
+            return;
+        const bool was = s_mode == kModeStory;
+        s_mode = mode;
+        if (s_log)
+            std::fprintf(stderr, "[sfc-scene] mode %d (game object 0x%x)\n", static_cast<int>(mode), scene);
+        if (was != (mode == kModeStory))
+            ps2x::host::setStoryScene(mode == kModeStory);
+    }
+
     // Widescreen (PS2X_WIDESCREEN=1, runtime gs_widescreen.h): Hor+ 3D. RenderWare's camera sync callback
     // (0x2ABB88, installed at camera +0x10 by RwCameraCreate 0x2AB278 and called through that pointer whenever the
     // camera's frame is dirty, which RwCameraSetViewWindow 0x2AB688 makes it) builds the view matrix and frustum from
@@ -407,6 +439,8 @@ namespace
         registerSfcAudio(runtime);
         registerSfcFs(runtime);
         registerSfcIop(runtime);
+
+        ps2x::movie::addVBlankHook([&runtime](uint64_t) { watchStoryScene(runtime); });
 
         if (const char *env = std::getenv("PS2X_SKIP_MOVIES"))
             g_moviesToSkip = std::strtol(env, nullptr, 10);

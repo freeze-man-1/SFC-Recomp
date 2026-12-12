@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble a release bundle: the launcher, the recompiler, and the sources the player's machine builds the game from.
 
-Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmpeg DIR] [--ffmpeg-wasm DIR] [--toolchain DIR]
+Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmpeg DIR] [--ffmpeg-wasm DIR] [--ffmpeg-android DIR] [--toolchain DIR]
                       [--archive NAME]
 
   DIR/sfc-launcher[.exe], DIR/data/slpm_65967.sha1   the start-up screen and the disc's known hashes
@@ -17,6 +17,8 @@ Usage: make_bundle.py --out DIR --launcher EXE --recomp EXE [--deps DIR] [--ffmp
                                                     (--ffmpeg: what tools/release/build_ffmpeg.py installed)
   DIR/deps/ffmpeg-wasm/                             the same FFmpeg for the browser version (--ffmpeg-wasm: what
                                                     tools/web/build_web.sh ffmpeg made; its source is deps/ffmpeg's)
+  DIR/deps/ffmpeg-android/                          the same FFmpeg as static libraries for the Android game file
+                                                    (--ffmpeg-android: what build_ffmpeg.py --android made)
   DIR/deps/toolchain/                               Windows: the compiler, CMake, Ninja and Python the launcher builds
                                                     with (--toolchain: what tools/release/fetch_toolchain.py made)
 
@@ -101,6 +103,7 @@ def main():
                     help="which of them the game build uses (comma-separated; with a prebuilt ps2_recomp only the runtime's)")
     ap.add_argument("--ffmpeg", help="an FFmpeg install made by build_ffmpeg.py")
     ap.add_argument("--ffmpeg-wasm", help="the WebAssembly FFmpeg made by tools/web/build_web.sh ffmpeg (browser movies)")
+    ap.add_argument("--ffmpeg-android", help="the Android FFmpeg made by tools/release/build_ffmpeg.py --android (phone movies)")
     ap.add_argument("--toolchain", help="a toolchain made by fetch_toolchain.py (Windows)")
     ap.add_argument("--archive")
     a = ap.parse_args()
@@ -140,6 +143,10 @@ def main():
         if not os.path.isfile(os.path.join(a.ffmpeg, "BUILD.txt")):
             sys.exit(f"{a.ffmpeg}: not made by tools/release/build_ffmpeg.py (no BUILD.txt)")
         shutil.copytree(a.ffmpeg, os.path.join(out, "deps", "ffmpeg"), symlinks=True)
+    if a.ffmpeg_android:
+        if not os.path.isfile(os.path.join(a.ffmpeg_android, "BUILD.txt")):
+            sys.exit(f"{a.ffmpeg_android}: not made by tools/release/build_ffmpeg.py --android (no BUILD.txt)")
+        shutil.copytree(a.ffmpeg_android, os.path.join(out, "deps", "ffmpeg-android"), symlinks=True)
     if a.ffmpeg_wasm:
         if not os.path.isfile(os.path.join(a.ffmpeg_wasm, "BUILD.txt")):
             sys.exit(f"{a.ffmpeg_wasm}: not made by tools/web/build_web.sh ffmpeg (no BUILD.txt)")
@@ -151,7 +158,8 @@ def main():
             sys.exit(f"{a.toolchain}: not made by tools/release/fetch_toolchain.py (no README.txt)")
         shutil.copytree(a.toolchain, os.path.join(out, "deps", "toolchain"), symlinks=True)
     print(f"bundle {out}: {n_own} own files, {n_fork} runtime files, {n_deps} third-party sources"
-          + (", FFmpeg" if a.ffmpeg else "") + (", FFmpeg (WebAssembly)" if a.ffmpeg_wasm else "") + (", toolchain" if a.toolchain else ""))
+          + (", FFmpeg" if a.ffmpeg else "") + (", FFmpeg (WebAssembly)" if a.ffmpeg_wasm else "")
+          + (", FFmpeg (Android)" if a.ffmpeg_android else "") + (", toolchain" if a.toolchain else ""))
 
     if check.main([out]) != 0:
         sys.exit("the bundle holds game data: not publishing it")

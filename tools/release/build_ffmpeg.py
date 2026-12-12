@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the small LGPL FFmpeg the game's movies need, and install it to deps/ffmpeg.
 
-Usage: build_ffmpeg.py [--out DIR] [--tarball FILE] [--work DIR] [--jobs N] [--windows]
+Usage: build_ffmpeg.py [--out DIR] [--tarball FILE] [--work DIR] [--jobs N] [--windows | --android NDK]
 
 The movies are MPEG-2 video in MPEG program streams, so only the MPEG-1/2 video decoder, its parser, the PS demuxer,
 the file protocol, libswscale and libswresample are built. Nothing GPL or non-free is enabled (configure's default is
@@ -16,6 +16,10 @@ On Linux it needs a C compiler and make. On Windows it builds with llvm-mingw, t
 (deps/toolchain, from tools/release/fetch_toolchain.py; otherwise llvm-mingw's bin folder must be on PATH), under
 MSYS2's bash and make. SFC_BASH names MSYS2's bash.exe when the first one on PATH is not it. --windows cross-builds the
 Windows libraries on Linux, with llvm-mingw's bin folder on PATH.
+
+--android NDK cross-builds static libraries (DIR/lib/lib*.a, position-independent) for 64-bit ARM Android with that
+Android NDK, into deps/ffmpeg-android by default; the Android game library links them in
+(tools/setup/build_game.py --target android-arm64). It needs make and a POSIX shell (Linux or macOS).
 """
 import argparse
 import hashlib
@@ -48,6 +52,7 @@ FLAGS = [
     "--enable-protocol=file", "--enable-swscale", "--enable-swresample",
 ]
 LIBS = ("avcodec", "avformat", "avutil", "swscale", "swresample")
+ANDROID_API = 26  # the Android app's minSdk (tools/setup/android.py API_LEVEL)
 
 
 def sha256(path):
@@ -96,15 +101,20 @@ def run(cmd, cwd, env=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--out", default=os.path.join(ROOT, "deps", "ffmpeg"))
+    ap.add_argument("--out", help="default: deps/ffmpeg (deps/ffmpeg-android with --android)")
     ap.add_argument("--tarball", help=f"a downloaded {TARBALL} (checked against its SHA-256)")
-    ap.add_argument("--work", default=os.path.join(ROOT, "build", "ffmpeg"))
+    ap.add_argument("--work", help="default: build/ffmpeg (build/ffmpeg-android with --android)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--windows", action="store_true", help="cross-build for Windows (on Linux, llvm-mingw on PATH)")
+    ap.add_argument("--android", metavar="NDK", help="cross-build static libraries for 64-bit ARM Android with this NDK")
     ap.add_argument("--fetch-only", metavar="DIR", help="only download and unpack the checked source into DIR/ffmpeg-<ver> "
                     "(the WebAssembly build in tools/web/build_web.sh uses it)")
     a = ap.parse_args()
-    out, work = os.path.abspath(a.out), os.path.abspath(a.work)
+    if a.android:
+        a.out = a.out or os.path.join(ROOT, "deps", "ffmpeg-android")
+        a.work = a.work or os.path.join(ROOT, "build", "ffmpeg-android")
+    out = os.path.abspath(a.out or os.path.join(ROOT, "deps", "ffmpeg"))
+    work = os.path.abspath(a.work or os.path.join(ROOT, "build", "ffmpeg"))
     os.makedirs(work, exist_ok=True)
 
     tarball = os.path.abspath(a.tarball) if a.tarball else os.path.join(work, TARBALL)
@@ -130,7 +140,23 @@ def main():
         shutil.rmtree(out)
 
     flags = [f"--prefix={posix(out)}"] + FLAGS
-    if WINDOWS:
+    if a.android:
+        tag = {"Linux": "linux-x86_64", "Darwin": "darwin-x86_64"}.get(platform.system())
+        if not tag:
+            sys.exit("--android: build on Linux or macOS (FFmpeg's configure needs a POSIX shell and make)")
+        bin_dir = os.path.join(os.path.abspath(a.android), "toolchains", "llvm", "prebuilt", tag, "bin")
+        cc = os.path.join(bin_dir, f"aarch64-linux-android{ANDROID_API}-clang")
+        if not os.path.isfile(cc):
+            sys.exit(f"--android: {cc} not found (is {a.android} an Android NDK?)")
+        flags = [f for f in flags if f not in ("--enable-shared", "--disable-static")]
+        flags += ["--enable-static", "--disable-shared", "--enable-pic", "--enable-cross-compile",
+                  "--target-os=android", "--arch=aarch64", "--cpu=armv8-a", f"--cc={cc}", f"--cxx={cc}++",
+                  f"--ar={bin_dir}/llvm-ar", f"--nm={bin_dir}/llvm-nm", f"--ranlib={bin_dir}/llvm-ranlib",
+                  f"--strip={bin_dir}/llvm-strip"]
+        run(["./configure"] + flags, src)
+        run(["make", f"-j{a.jobs}"], src)
+        run(["make", "install"], src)
+    elif WINDOWS:
         flags += MINGW_FLAGS + ["--cc=clang", "--cxx=clang++"]
         env = dict(os.environ)
         if os.path.isdir(TOOLCHAIN_BIN):
