@@ -159,8 +159,10 @@ build folder in place of the disc's copy. The game code is not changed.
 
 The game's own ASCII letters were made for the odd English word in Japanese text: two baselines, uneven gaps and
 1-pixel stems. `build.py` redraws them (codes 0x21-0x7E and the space) from an outline font with its real widths on
-one baseline, and draws their high-resolution glyphs from the same outline (`latinfont.py`; Noto Sans, else DejaVu
-Sans, Segoe UI or Arial). Translations are wrapped and checked with those widths. `latin_font = no` in
+one baseline, and draws their high-resolution glyphs from the same outline (`latinfont.py`). The outline is DejaVu
+Sans at 18 px, shipped in `tools/lang/fonts` so every computer draws the same letters; without it, an installed Noto
+Sans, Segoe UI or Arial at 20 px with one pixel between letters. Translations are wrapped and checked with those
+widths. A save state keeps the font the game loaded at boot, so new letters show after starting the game afresh. `latin_font = no` in
 `lang/<code>/language.ini` keeps the game's letters.
 
 Tools: `tools/lang/pack.py` (language packs), `strpack.py` (archives), `xbf.py` (font), `latinfont.py` (letters), `hdfont.py` (high-resolution glyphs), `textfile.py` (text files), `catalog.py` (domains,
