@@ -3,6 +3,7 @@
 
     python3 tools/make_en_iso.py ORIGINAL.iso [--lang en] [--out OUT.iso] [--bps PATCH.bps]
     python3 tools/make_en_iso.py --apply PATCH.bps ORIGINAL.iso OUT.iso
+    python3 tools/make_en_iso.py --unpack [--lang en]
 
 The first form checks the image (Spectral Force Chronicle, SLPM-65967) by its SHA-1, copies it, and replaces every
 disc file that `lang/<code>/build` has (made by tools/lang/build.py). With --bps it also writes a BPS patch from the
@@ -18,12 +19,15 @@ How the image is rebuilt (docs/english-iso.md has more):
 - The game finds its files by name only (RenderWare's file server RTFSSIOP asks the CD driver; movies use
   sceCdSearchFile), so no sector numbers inside the game need changing.
 - Files in the build folder that are not on the disc (HDFONT.BIN: sharp glyphs for the PC renderer) are left out.
+- A build file stored as NAME.xz (to fit a file host's size limit) is unpacked to NAME first; --unpack does only that,
+  for the PC port and Android, which read the build folder as it is.
 
 Only the Python standard library is needed (3.8 or later).
 """
 import argparse
 import hashlib
 import json
+import lzma
 import mmap
 import os
 import shutil
@@ -309,12 +313,31 @@ def elf_patched(data, patches):
     return bytes(data)
 
 
+def unpack_build(build):
+    """Unpacks every NAME.xz in the build folder to NAME (unless NAME is already newer)."""
+    for dirpath, _, names in os.walk(build):
+        for name in sorted(names):
+            if not name.lower().endswith('.xz'):
+                continue
+            packed = os.path.join(dirpath, name)
+            target = packed[:-3]
+            if os.path.exists(target) and os.path.getmtime(target) >= os.path.getmtime(packed):
+                continue
+            say('Unpacking %s...' % os.path.relpath(packed, build))
+            part = target + '.part'
+            with lzma.open(packed, 'rb') as f, open(part, 'wb') as o:
+                shutil.copyfileobj(f, o, 1 << 22)
+            os.replace(part, target)
+
+
 def gather(img, build):
     """[(disc path, local file or bytes)] to put on the disc, and [paths] in the build that are not disc files."""
     by_upper = {p.upper(): p for p in img.iso}
     changes, skipped = [], []
     for dirpath, _, names in os.walk(build):
         for name in sorted(names):
+            if name.lower().endswith('.xz'):  # unpacked by unpack_build()
+                continue
             local = os.path.join(dirpath, name)
             rel = os.path.relpath(local, build).replace(os.sep, '/')
             disc = by_upper.get(rel.upper())
@@ -749,7 +772,7 @@ def apply_bps(patch_path, source_path, target_path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('iso', nargs='+', help='the original image (with --apply: PATCH ORIGINAL OUT)')
+    ap.add_argument('iso', nargs='*', help='the original image (with --apply: PATCH ORIGINAL OUT)')
     ap.add_argument('--apply', action='store_true', help='apply a BPS patch: PATCH.bps ORIGINAL.iso OUT.iso')
     ap.add_argument('--lang', default='en', help='language code under lang/ (default en)')
     ap.add_argument('--build', help='folder with the changed files (default lang/<code>/build)')
@@ -758,7 +781,17 @@ def main():
     ap.add_argument('--force', action='store_true', help='build even if the image is not the known dump '
                                                          '(every file must still match SLPM-65967)')
     ap.add_argument('--no-verify', action='store_true', help='skip reading the new image back')
+    ap.add_argument('--unpack', action='store_true', help='only unpack the build folder\'s .xz files (for the PC port '
+                                                          'and Android) and stop')
     args = ap.parse_args()
+    build = args.build or os.path.join(ROOT, 'lang', args.lang, 'build')
+
+    if args.unpack:
+        if not os.path.isdir(build):
+            raise SystemExit('no folder %s' % build)
+        unpack_build(build)
+        say('Unpacked: %s is ready' % build)
+        return
 
     if args.apply:
         if len(args.iso) != 3:
@@ -768,7 +801,7 @@ def main():
     if len(args.iso) != 1:
         ap.error('one image')
     src = args.iso[0]
-    build = args.build or os.path.join(ROOT, 'lang', args.lang, 'build')
+    unpack_build(build)
     out = args.out or os.path.join(os.path.dirname(os.path.abspath(src)),
                                    os.path.splitext(os.path.basename(src))[0] + ' [%s].iso' % args.lang)
     if os.path.abspath(out) == os.path.abspath(src):
