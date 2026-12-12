@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.7.6
+
+- **Fixed: slowdown after an attack.** Releasing an attack in battle (and loading a save state in the middle of
+  one) dropped the game to 35-50 fps for about four seconds, worst on phones and at high render scales. The GPU
+  renderer wrongly thought an effect texture at the top of the PS2's video memory overlapped the screen, so each
+  time the game refreshed that texture it stopped to copy the screen back from the graphics card. Now a steady
+  60 fps, at 4x on a phone too. On every platform.
+- **Shader cache.** The renderer keeps the shaders it compiles (in `shadercache/` next to your saves) and builds
+  the ones the game uses while the logos play, so no effect has to compile in the middle of a battle. After a
+  graphics driver update they are rebuilt once at start.
+- The performance log (`PS2X_PERF_LOG=1`) shows shader builds; the profiler works better on Android.
+
+## 0.7.5
+
+- **Fixed:** skinned models (the Zombie, for example) flickering and losing their body in the unit profile view
+  (Triangle on a unit in battle). On every platform.
+- **Android app** (`sfc-recomp-android-arm64.apk`): your PC makes the game file (launcher step 6), and the phone
+  or tablet plays it with on-screen PS2 controls or a controller. It also shows up on Android TV boxes and is
+  signed with the project's release key, so RecompLauncher on Android can install and update it.
+- **Clearer English letters:** DejaVu Sans at 18 px, bundled with the tools.
+- **Widescreen "Fit screen"** shape, and phone defaults that fill the screen.
+- Faster mesh drawing, and `make_en_iso` warns when the build folder holds only part of the translation.

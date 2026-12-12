@@ -7,6 +7,8 @@
 #include "ps2_host_backend.h"
 #include "runtime/ps2_movie.h"
 #include "runtime/ee_scheduler.h"
+#include "runtime/gs/gs_gpu_backend.h"
+#include "sfc_shader_seed.h"
 
 #include <atomic>
 #include <cstdio>
@@ -429,6 +431,9 @@ namespace
     void applySpectralForceChronicle(PS2Runtime &runtime)
     {
         runtime.setReservedRuntimeHeap(kRuntimeHeapReserve);
+        // The GPU renderer's shader variants this game uses: each device builds them once, while the logos play, and
+        // keeps them (gs_gpu_backend.cpp, shader cache), so no effect compiles in the middle of a battle.
+        GSGpuBackend::setShaderSeed(kSfcShaderSeed);
 
         for (const HleBinding &b : kSifModuleHle)
         {

@@ -9,7 +9,8 @@ A PS2 static recompilation (decompilation-style PC port) of the Japanese strateg
 
 [Download the latest release](https://github.com/freeze-man-1/SFC-Recomp/releases/latest) ·
 [Field guide and walkthrough](https://freeze-man-1.github.io/SFC-Recomp/) ·
-[How it works](docs/release.md)
+[How it works](docs/release.md) ·
+[Changelog](CHANGELOG.md)
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
