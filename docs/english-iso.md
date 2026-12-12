@@ -43,6 +43,19 @@ Without `--out`, the image goes next to the original as `"<name> [en].iso"`. `--
 another translation. The tool reads whatever the build folder holds when it runs, so run it again after each
 `build.py`. A run takes about a minute: most of it is copying 3 GB and the two SHA-1 passes.
 
+### The English pack (one zip for every platform)
+
+```bash
+python3 tools/release/make_english_pack.py --iso "Spectral Force Chronicle (Japan).iso" --screenshots <pictures>
+```
+
+rebuilds `lang/en`, makes the image and the patch in a work folder under `runs/`, measures the image (size, MD5,
+SHA-1, CRC-32), deletes it (`--keep-iso PATH` keeps it) and writes `dist/SFC-English-Pack.zip`: the patch, the
+build folder and catalogs, `make_en_iso.py` with `tools/lang`, the disc's file list, the pictures, and a
+`README.txt` made from `tools/release/english_pack_README.txt` with the checksums filled in. That guide covers
+PCSX2 and real PS2s (any BPS patcher, or the script), the PC port on Windows and Linux, Android and the Steam Deck.
+The zip holds game files rebuilt from the disc: it follows the rules in [Sharing](#sharing), not a release.
+
 ### Applying the patch (players)
 
 ```bash
