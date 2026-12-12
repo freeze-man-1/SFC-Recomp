@@ -16,6 +16,11 @@
 #include <unordered_map>
 #include "ps2_runtime_macros.h"
 
+namespace ps2x::widescreen
+{
+    float widen(); // runtime gs_widescreen.h: 4/3 for 16:9, more for "fit" on a longer screen
+}
+
 void registerSfcNative(PS2Runtime &runtime); // sfc_native.cpp
 void registerSfcAudio(PS2Runtime &runtime);  // sfc_audio_bind.cpp
 void registerSfcFs(PS2Runtime &runtime);     // sfc_fs_bind.cpp
@@ -358,7 +363,8 @@ namespace
     // (0x2ABB88, installed at camera +0x10 by RwCameraCreate 0x2AB278 and called through that pointer whenever the
     // camera's frame is dirty, which RwCameraSetViewWindow 0x2AB688 makes it) builds the view matrix and frustum from
     // the view window (+0x68 x, +0x6C y; +0x70/+0x74 their reciprocals). Before it runs, the horizontal view window of
-    // a perspective camera (+0x14 == 1) that renders to a display-sized raster (+0x60, width +0x0C) is made 4/3 wider:
+    // a perspective camera (+0x14 == 1) that renders to a display-sized raster (+0x60, width +0x0C) is made wider
+    // (by widescreen::widen(): 4/3 for 16:9, more for "fit" on a longer screen):
     // the frustum, culling and the VU1 projection then cover a 16:9 view, squeezed into the 640-pixel frame, and the
     // window shows that frame at 16:9. RwCameraSetViewWindow itself cannot be wrapped: lifted callers call it directly.
     // A camera is widened again only when its x no longer holds the value written here (the game set a new window).
@@ -377,7 +383,8 @@ namespace
             {
                 float x;
                 std::memcpy(&x, &bits, 4);
-                x *= 4.0f / 3.0f;
+                const float widen = ps2x::widescreen::widen();
+                x *= widen;
                 const float recip = 1.0f / x;
                 uint32_t xBits, recipBits;
                 std::memcpy(&xBits, &x, 4);
@@ -387,7 +394,7 @@ namespace
                 g_widenedCameras[camera] = xBits;
                 if (std::getenv("PS2X_WIDESCREEN_LOG"))
                     std::fprintf(stderr, "[widescreen] camera %08x view window x %.4f -> %.4f (y %.4f)\n", camera,
-                                 x * 0.75f, x, [&] { float y; const uint32_t b = READ32(camera + 0x6Cu); std::memcpy(&y, &b, 4); return y; }());
+                                 x / widen, x, [&] { float y; const uint32_t b = READ32(camera + 0x6Cu); std::memcpy(&y, &b, 4); return y; }());
             }
         }
         g_cameraSyncOriginal(rdram, ctx, runtime);

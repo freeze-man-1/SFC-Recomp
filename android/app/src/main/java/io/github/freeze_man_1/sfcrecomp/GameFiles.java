@@ -109,22 +109,31 @@ final class GameFiles {
                     text = new String(b, 0, n, StandardCharsets.UTF_8);
                 }
             }
-            if (java.util.regex.Pattern.compile("(?m)^\\s*render_scale\\s*=").matcher(text).find())
-                return;
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^\\s*\\[display\\]\\s*$").matcher(text);
-            String line = "render_scale = 2\n";
-            if (m.find()) {
-                int at = m.end();
-                if (at < text.length() && text.charAt(at) == '\r')
-                    at++;
-                if (at < text.length() && text.charAt(at) == '\n')
-                    at++;
-                else
-                    line = "\n" + line;
-                text = text.substring(0, at) + line + text.substring(at);
-            } else {
-                text = text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + "[display]\n" + line;
+            // [display] keys a phone wants when the player has not set them: HD fonts need a render scale above 1,
+            // a widescreen picture should fill the phone's long screen (used once widescreen is turned on), and the
+            // game covers the whole screen (borderless: SDL hides the status and navigation bars).
+            String[][] defaults = {{"render_scale", "2"}, {"widescreen_shape", "fit"}, {"mode", "borderless"}};
+            String before = text;
+            for (String[] d : defaults) {
+                if (java.util.regex.Pattern.compile("(?m)^\\s*" + d[0] + "\\s*=").matcher(text).find())
+                    continue;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^\\s*\\[display\\]\\s*$").matcher(text);
+                String line = d[0] + " = " + d[1] + "\n";
+                if (m.find()) {
+                    int at = m.end();
+                    if (at < text.length() && text.charAt(at) == '\r')
+                        at++;
+                    if (at < text.length() && text.charAt(at) == '\n')
+                        at++;
+                    else
+                        line = "\n" + line;
+                    text = text.substring(0, at) + line + text.substring(at);
+                } else {
+                    text = text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + "[display]\n" + line;
+                }
             }
+            if (text.equals(before))
+                return;
             try (java.io.OutputStream out = new java.io.FileOutputStream(ini)) {
                 out.write(text.getBytes(StandardCharsets.UTF_8));
             }
