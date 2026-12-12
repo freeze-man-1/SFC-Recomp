@@ -88,7 +88,10 @@ letters are used.
 ## For maintainers: publishing
 
 Pushes and pull requests build the bundles in GitHub Actions (`.github/workflows/release.yml`) for Linux x64 and
-Windows x64. A `v*` tag publishes them as a GitHub release. Locally:
+Windows x64, and the Android app (`sfc-recomp-android-arm64.apk`). A `v*` tag publishes them as a GitHub release.
+The APK is signed with the release key from the repository's secrets (`SFC_ANDROID_KEYSTORE_BASE64`,
+`SFC_ANDROID_KEYSTORE_PASSWORD`, `SFC_ANDROID_KEY_ALIAS`, `SFC_ANDROID_KEY_PASSWORD`); keep the keystore backed up,
+since every update must be signed with it (docs/android.md, RecompLauncher). Locally:
 
 ```bash
 python3 tools/release/make_bundle.py --out dist/sfc-recomp-linux-x64 --launcher build/launcher/sfc-launcher --recomp PS2Recomp/out/dev-sdl3/ps2xRecomp/ps2_recomp --deps deps/fetchcontent --ffmpeg deps/ffmpeg

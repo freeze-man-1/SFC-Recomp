@@ -1,6 +1,16 @@
 # Android
 
-Spectral Force Chronicle (recompiled) runs on 64-bit Android phones and tablets: **your PC builds, the phone plays.**
+Spectral Force Chronicle (recompiled) runs on 64-bit Android phones, tablets and Android TV boxes: **your PC builds,
+the phone plays.** The PC can be Windows or Linux (or a Mac): the launcher does every step, including downloading
+the Android NDK.
+
+In short:
+
+1. On the PC: set the game up in the launcher as usual (choose your disc, **Build**).
+2. Still in the launcher: **6. Android phone or tablet → Make the Android game file** (it offers to download the
+   NDK the first time).
+3. On the device: install `sfc-recomp-android-arm64.apk` from the release (or through RecompLauncher on the device),
+   copy `sfc-android.sfcgame` over and choose it in the app.
 
 - The **Android app** (`sfc-recomp-android-arm64.apk`, from the releases) holds no game. It is SDL 3's Android glue
   and a setup screen.
@@ -61,7 +71,9 @@ To install a newer game file (after an update, or to change languages): long-pre
 file**. Saves are kept.
 
 Controls: the on-screen DualShock-style buttons appear on touch screens (`input.touch_overlay`, see
-[touch-controls.md](touch-controls.md)); a Bluetooth or USB controller works too. In portrait the picture is at the
+[touch-controls.md](touch-controls.md)); a Bluetooth or USB controller works too. On an Android TV box (NVIDIA
+Shield, Chromecast with Google TV and the like) the app is on the TV's home screen and is played with a controller;
+the setup screen's buttons work with the D-pad. In portrait the picture is at the
 top with the controls below; in landscape the controls are over the picture. The app follows the device's rotation.
 
 ## Where things are
@@ -96,22 +108,51 @@ saves included: copy `mc0` and `states` first.
 - The game file's layout has a version (`FORMAT` in `tools/setup/android.py` and `GameFileInstaller.java`). The app
   refuses a file of another format and says which side to update.
 
+## RecompLauncher
+
+The APK follows RecompLauncher's Android rules, so RecompLauncher on a phone or TV box can install and update it from
+the GitHub release:
+
+- it is signed with the project's release key, the same for every release (CI, from the repository's secrets);
+- `versionCode` goes up with every build (the workflow's run number) and `versionName` is the release's version;
+- the name says `android` and `arm64` (`sfc-recomp-android-arm64.apk`), it carries only `arm64-v8a` code, and it is
+  the APK itself, attached to the same release as the PC bundles;
+- a normal launcher activity, plus `LEANBACK_LAUNCHER`, a TV banner and the touch screen marked as not required for
+  Android TV.
+
+The game file is still made on the PC (RecompLauncher's PC app builds the desktop game; the Android game file comes
+from this project's launcher, step 6).
+
+Not wired up: cloud saves for the phone. The saves are in the app's own folder (`Android/data/…/files/mc0`), which
+`android_saves` cannot name, and RecompLauncher's "save door" (a Java file that opens such folders to it) is GPL-3.0
+while this project is MIT. Copy `mc0` over USB to move saves between devices; a memory card from the PC works on the
+phone and back.
+
 ## Not yet
 
 - No x86_64 Android build. An x86_64 emulator runs the arm64 app through its ARM translation, slowly.
-- RecompLauncher: its `recomplauncher.json` (format 1) cannot describe an Android app or a game file to copy, and its
-  `android_saves` cannot point into `Android/data`, so the Android app is not listed there.
 
 ## Building the app
 
-CI (`.github/workflows/release.yml`, job `android`) builds `sfc-recomp-android-arm64.apk` on every push and attaches it
-to tagged releases. Locally, with JDK 17 or 21 and the Android SDK (platform 35; Gradle installs NDK 28.2.13676358):
+Players never need to: the APK holds no game, so the one from the release works with every game file. CI
+(`.github/workflows/release.yml`, job `android`) builds `sfc-recomp-android-arm64.apk` on every push and attaches it
+to tagged releases.
+
+To build it yourself, on Linux or Windows, you need JDK 17 or 21 and the Android SDK (Android Studio installs both, or
+the command-line tools with `sdkmanager "platforms;android-35" "build-tools;35.0.0"`; Gradle installs NDK
+28.2.13676358 itself). Set `ANDROID_HOME` to the SDK, or write `sdk.dir=<the SDK folder>` into `android/local.properties`.
 
 ```bash
 git clone --depth 1 --branch release-3.2.8 https://github.com/libsdl-org/SDL.git deps/fetchcontent/sdl3-src   # once, if PS2Recomp's build has not fetched it
-cd android && ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
+cd android
+./gradlew assembleRelease          # Windows: gradlew.bat assembleRelease
 ```
+
+The APK is `android/app/build/outputs/apk/release/app-release.apk`; install it with
+`adb install -r app/build/outputs/apk/release/app-release.apk`.
 
 `-Psdl3.dir=<folder>` uses SDL from elsewhere. Release signing reads `SFC_ANDROID_KEYSTORE`,
 `SFC_ANDROID_KEYSTORE_PASSWORD`, `SFC_ANDROID_KEY_ALIAS` and `SFC_ANDROID_KEY_PASSWORD`; without them the debug key
-signs, and an APK signed with one key cannot update one signed with another.
+signs, and an APK signed with one key cannot update one signed with another: to put your own build over the release's
+app (or the other way round), uninstall first, after copying `mc0` and `states` off the device. The project's release
+key is kept by the maintainer, outside the repository; losing it would mean every player uninstalling once.

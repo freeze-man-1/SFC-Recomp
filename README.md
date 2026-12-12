@@ -33,6 +33,8 @@ controller parts of the console are rewritten as native code, so the game runs l
 - **Quality of life:** save states (F5 / F7), fast-forward up to 4x, keyboard and controller rebinding, and an
   options menu (F10) for everything, including a Performance tab.
 - **Linux and Windows,** with a launcher that copies your disc, checks it, builds the game and starts it.
+- **Android phones, tablets and TV boxes:** the launcher on your PC makes an Android game file; the app (in each
+  release, and in RecompLauncher on Android) plays it with on-screen PS2 controls or a controller.
 - **Browser version (experimental):** the launcher can also compile the game to WebAssembly and open it in Chrome or
   Edge at 60 fps, served only to your own computer.
 - **Field guide:** an original strategy guide with a walkthrough, battle maps, units, souls, chains and combo
@@ -45,6 +47,19 @@ controller parts of the console are rewritten as native code, so the game runs l
 2. Download the [latest release](https://github.com/freeze-man-1/SFC-Recomp/releases/latest) for Linux or Windows
    and unpack it.
 3. Start `sfc-launcher`, choose your disc, press **Build** (15 minutes to an hour, once), then **Play**.
+
+### Other platforms
+
+- **Android phones, tablets and TV boxes:** your PC (Windows or Linux) builds the game, the phone plays it. In the
+  launcher, **6. Android phone or tablet → Make the Android game file** (it downloads the Android NDK the first
+  time); install `sfc-recomp-android-arm64.apk` from the release (or from RecompLauncher on the device), copy the
+  game file over and choose it in the app. On-screen PS2 controls appear on touch screens. See
+  [docs/android.md](docs/android.md).
+- **Steam Deck:** the Linux release runs in Desktop Mode (the on-screen controls can be switched on in F10 >
+  Controls > Touch). Building on the Deck needs the Linux build tools; SteamOS doesn't ship them, so build in a
+  container such as distrobox. Not yet tried on a Deck.
+- **PS2 and PS2 emulators:** `tools/make_en_iso.py` puts a translation into a copy of your disc image, or writes a
+  BPS patch, for a real PS2 or PCSX2. See [docs/english-iso.md](docs/english-iso.md).
 
 ### Requirements
 

@@ -9,6 +9,8 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.type.pc" android:required="false" />
+    <!-- Android TV boxes: shown on the TV's home screen (LEANBACK_LAUNCHER, banner); played with a controller -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <!-- Rumble -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -16,6 +18,7 @@
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/banner"
         android:allowBackup="false"
         android:isGame="true"
         android:appCategory="game"
@@ -35,6 +38,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
