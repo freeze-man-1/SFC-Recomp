@@ -38,8 +38,8 @@ def main():
     (out / 'chunks').mkdir(parents=True)
     (out / 'context').mkdir()
 
-    labels = {norm(r['Address']): r for r in csv.DictReader(open(ROOT / 'config/function_labels.csv'))}
-    census = {norm(r['address']): r for r in csv.DictReader(open(ROOT / 'docs/function-census.csv'))}
+    labels = {norm(r['Address']): r for r in csv.DictReader(open(ROOT / 'config/function_labels.csv', encoding="utf-8"))}
+    census = {norm(r['address']): r for r in csv.DictReader(open(ROOT / 'docs/function-census.csv', encoding="utf-8"))}
     name = {k: v['Label'] for k, v in labels.items()}
 
     def nm(addr):
@@ -102,14 +102,14 @@ def main():
     for d in DOCS:
         if (ROOT / 'docs' / d).exists():
             shutil.copy(ROOT / 'docs' / d, out / 'context' / d)
-    with open(out / 'chunks/INDEX.md', 'w') as f:
+    with open(out / 'chunks/INDEX.md', 'w', encoding="utf-8") as f:
         f.write('| chunk | functions | areas | fragments |\n|---|---|---|---|\n')
         for fn, cnt, areas, frag in index:
             f.write(f'| {fn} | {cnt} | {", ".join(areas)} | {"yes" if frag else ""} |\n')
     shutil.copy(Path(__file__).with_name('PROMPT.md'), out / 'PROMPT.md')
     shutil.copy(Path(__file__).with_name('PROMPT.md'), out / 'CLAUDE.md')
     (out / 'results').mkdir()
-    (out / 'results/.gitkeep').write_text('')
+    (out / 'results/.gitkeep').write_text('', encoding="utf-8")
     print(f'{len(recs)} functions in {len(index)} chunks -> {out}')
 
 

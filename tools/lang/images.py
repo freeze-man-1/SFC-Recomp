@@ -59,7 +59,7 @@ def find_font(candidates):
         if ':' in c:
             try:
                 out = subprocess.run(['fc-match', '-f', '%{file}\n%{family}', c], capture_output=True, text=True,
-                                     timeout=10).stdout.split('\n')
+                                     timeout=10, encoding="utf-8").stdout.split('\n')
                 if out[0] and os.path.exists(out[0]) and c.split(':')[0].lower() in out[1].lower():
                     return out[0]
             except (OSError, subprocess.SubprocessError):

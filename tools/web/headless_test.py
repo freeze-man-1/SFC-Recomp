@@ -130,9 +130,9 @@ def main():
         if a.eval_end:
             print("eval-end:", cdp.eval(a.eval_end), flush=True)
         log = cdp.eval("document.getElementById('log').textContent")
-        with open(os.path.join(a.out, "page.log"), "w") as f:
+        with open(os.path.join(a.out, "page.log"), "w", encoding="utf-8") as f:
             f.write(log or "")
-        with open(os.path.join(a.out, "console.log"), "w") as f:
+        with open(os.path.join(a.out, "console.log"), "w", encoding="utf-8") as f:
             f.write("\n".join(cdp.console))
         print(cdp.eval("document.getElementById('status').textContent"))
         print(f"out: {a.out}")

@@ -46,7 +46,7 @@ def run(a):
         env.update(PS2X_STATE_SAVE=os.path.abspath(a.save), PS2X_STATE_SAVE_DELAY=str(a.save_after))
         if a.save_at:
             env['PS2X_STATE_SAVE_AT'] = str(a.save_at)
-    with open(os.path.join(out, 'boot.log'), 'w') as log:
+    with open(os.path.join(out, 'boot.log'), 'w', encoding="utf-8") as log:
         p = subprocess.Popen([BIN, os.path.join(ROOT, 'disc/SLPM_659.67')], cwd=out, env=env, stdout=log,
                              stderr=subprocess.STDOUT)
         t0 = time.time()

@@ -99,8 +99,9 @@ def main():
     ap.add_argument("--launcher", required=True)
     ap.add_argument("--recomp", required=True)
     ap.add_argument("--deps", action="append", default=[], help="folder of <name>-src dirs (repeatable)")
-    ap.add_argument("--deps-names", default="sdl3,stb,imgui,zstd",
-                    help="which of them the game build uses (comma-separated; with a prebuilt ps2_recomp only the runtime's)")
+    ap.add_argument("--deps-names", default="sdl3,stb,imgui,zstd,elfio,toml11,fmt,libdwarf,rabbitizer",
+                    help="which of them to carry (comma-separated): the runtime's, and the recompiler's, which "
+                         "build_game.py needs when bin/ps2_recomp is missing (an antivirus may remove it)")
     ap.add_argument("--ffmpeg", help="an FFmpeg install made by build_ffmpeg.py")
     ap.add_argument("--ffmpeg-wasm", help="the WebAssembly FFmpeg made by tools/web/build_web.sh ffmpeg (browser movies)")
     ap.add_argument("--ffmpeg-android", help="the Android FFmpeg made by tools/release/build_ffmpeg.py --android (phone movies)")

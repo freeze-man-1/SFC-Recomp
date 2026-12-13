@@ -8,6 +8,12 @@
   has subtitles for 57 movies.
 - **Movie transcription tool** (`tools/lang/movie_transcribe.py`): writes a timed Japanese draft subtitle file for
   every movie from your own disc, with Whisper speech recognition run on your computer, ready to translate.
+- **Fixed: Windows build stopping with `GIT_EXECUTABLE-NOTFOUND`** when the release's `bin/ps2_recomp.exe` was
+  missing (an antivirus may remove it). The build then compiles the recompiler itself, and the release now carries
+  the sources that needs (ELFIO, toml11, fmt, libdwarf, rabbitizer), so Git is still not needed. If a source is
+  missing and Git is not installed, the launcher now says so plainly instead of failing inside CMake.
+- **Fixed: Windows build stopping with `'charmap' codec can't decode`.** The build's scripts read and write their
+  files as UTF-8 now, whatever the system's code page.
 - **PS2 disc with subtitles (optional).** `make_en_iso.py --movie-subtitles` burns the subtitles into the
   movies of the English disc image, for a real PS2 or an emulator (`--subtitle-position top` to put them at the
   top). Off by default; the movies stay the same size, and the sound is untouched.

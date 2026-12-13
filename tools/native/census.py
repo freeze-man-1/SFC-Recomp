@@ -27,20 +27,20 @@ def shape(o):
     if any(re.match(r'^(l[bhwdq]|s[bhwdq]|lwc1|swc1|ldl|ldr|lwl|lwr|sdl|sdr|swl|swr)', x) for x in n): return '1 leaf: reads/writes game memory'
     return '0 leaf: pure arithmetic'
 def main():
-    sym = {int(r['Start'], 16): (int(r['End'], 16), r['Name']) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv'))}
+    sym = {int(r['Start'], 16): (int(r['End'], 16), r['Name']) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv', encoding="utf-8"))}
     starts = sorted(sym)
     lifted_txt = AUTO + 'sfc_lifted.txt'   # absent before the first lift.py run (a fresh set-up)
-    lifted = {int(l.strip()[:-4].rsplit('_0x', 1)[1], 16) for l in open(lifted_txt) if l.strip()} if os.path.exists(lifted_txt) else set() # by address: names change
+    lifted = {int(l.strip()[:-4].rsplit('_0x', 1)[1], 16) for l in open(lifted_txt, encoding="utf-8") if l.strip()} if os.path.exists(lifted_txt) else set() # by address: names change
     ix = ROOT + '/overrides/clean/index.tsv'
-    clean = {int(l.split('\t')[0], 16) for l in open(ix) if l.strip()} if os.path.exists(ix) else set()
+    clean = {int(l.split('\t')[0], 16) for l in open(ix, encoding="utf-8") if l.strip()} if os.path.exists(ix) else set()
     hand = set()
     for p in glob.glob(ROOT + '/overrides/*.cpp'):
-        t = open(p).read()
+        t = open(p, encoding="utf-8").read()
         hand |= {int(x, 16) for x in re.findall(r'^\s*\{0x([0-9A-F]{6,8})u, [^}]*\}', t, re.M)}
         hand |= {int(x, 16) for x in re.findall(r'(?:replaceFunction|bindAddressHandler)\((?:runtime, )?0x([0-9A-Fa-f]{8})u', t)}
     rows = []
     for f in glob.glob(ROOT + '/recomp/output/*_0x*.cpp'):
-        b = os.path.basename(f); t = open(f, errors='replace').read()
+        b = os.path.basename(f); t = open(f, errors='replace', encoding="utf-8").read()
         hdr = re.search(r'// Address: 0x([0-9a-f]+) - 0x([0-9a-f]+)', t)
         e = re.match(r'entry_([0-9a-f]+)_0x([0-9a-f]+)\.cpp', b)
         a = int(e[1], 16) if e else int(hdr[1] if hdr else b[:-4].rsplit('0x', 1)[1], 16)
@@ -53,7 +53,7 @@ def main():
         rows.append(dict(address=f'0x{a:06x}', name=b.rsplit('_0x', 1)[0], tier=tier, area=area, shape=shape(o) if tier in ('clean', 'lifted', 'original', 'hand') else '',
                          instructions=len(o), leaf_loop=int(bool(re.search(r'eeCheckpointDue|Checkpoint', t))) if not any(x[0] in ('jal','jalr','j') for x in o) else '', stack=int(any('$sp' in (x[1] or '') for x in o)), named=int(not re.match('FUN_|thunk_FUN|entry', b)), owner=f'0x{owner:06x}' if tier == 'fragment' and owner else ''))
     rows.sort(key=lambda r: r['address'])
-    with open(ROOT + '/docs/function-census.csv', 'w', newline='') as fh:
+    with open(ROOT + '/docs/function-census.csv', 'w', newline='', encoding="utf-8") as fh:
         w = csv.DictWriter(fh, rows[0].keys(), lineterminator='\n'); w.writeheader(); w.writerows(rows)
     C = collections.Counter
     print('tiers', C(r['tier'] for r in rows), 'entry_ among lifted', sum(r['tier'] == 'lifted' and r['name'].startswith('entry') for r in rows))

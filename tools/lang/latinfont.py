@@ -85,7 +85,7 @@ def find_ttf(candidates=CANDIDATES):
             continue
         try:
             out = subprocess.run(['fc-match', '-f', '%{file}', c], capture_output=True, text=True,
-                                 timeout=10).stdout.strip()
+                                 timeout=10, encoding="utf-8").stdout.strip()
         except (OSError, subprocess.SubprocessError):
             continue
         fam = c.split(':')[0].lower().replace(' ', '')

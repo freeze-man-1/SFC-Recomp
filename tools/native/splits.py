@@ -10,7 +10,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from leaves import *
 OUTF = ROOT + '/config/function_splits.csv'
-old = {int(r['Start'], 16): r for r in csv.DictReader(open(OUTF))} if os.path.exists(OUTF) else {}
+old = {int(r['Start'], 16): r for r in csv.DictReader(open(OUTF, encoding="utf-8"))} if os.path.exists(OUTF) else {}
 new = dict(old); tally = collections.Counter(); left = []
 for r in rows:
     a = int(r['address'], 16)
@@ -35,7 +35,7 @@ for r in rows:
         if why: left.append((hex(a), hex(x), sorted(ev), why)); tally[why] += 1; continue
         tally[' '.join(sorted(ev))] += 1
         new.setdefault(x, {'Start': f'0x{x:08X}', 'Inside': f'0x{a:08X}', 'Evidence': ' '.join(sorted(ev))})
-with open(OUTF, 'w', newline='') as f:
+with open(OUTF, 'w', newline='', encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=['Start', 'Inside', 'Evidence']); w.writeheader(); w.writerows(new[k] for k in sorted(new))
 print(len(new), 'splits', dict(tally))
 for l in left:

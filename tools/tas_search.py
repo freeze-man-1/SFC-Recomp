@@ -53,9 +53,9 @@ def ended(state, presses, unit, check):
 
 
 def main():
-    plan = json.load(open(sys.argv[1]))
+    plan = json.load(open(sys.argv[1], encoding="utf-8"))
     out = sys.argv[2]
-    log = open(out + '.log', 'w')
+    log = open(out + '.log', 'w', encoding="utf-8")
     state, done, prev = plan['state'], [], plan['start']
     for si, step in enumerate(plan['steps']):
         unit = int(step['unit'], 16)
@@ -102,7 +102,7 @@ def main():
         if os.path.exists(save):
             state = save
         print(f'step {si} done at {prev}', file=log, flush=True)
-        with open(out, 'w') as f:
+        with open(out, 'w', encoding="utf-8") as f:
             f.write('PS2XMOV 1\n')
             for tt, bb in done:
                 f.write(f'{tt} {bb}\n{tt + HOLD} 0000\n')

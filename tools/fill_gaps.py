@@ -185,12 +185,12 @@ def main():
         w.writerows(rows)
 
     # Write TOML: point at the final CSV and append entry hints.
-    text_toml = IN_TOML.read_text()
+    text_toml = IN_TOML.read_text(encoding="utf-8")
     text_toml = re.sub(r'^ghidra_output = .*$', f'ghidra_output = "{OUT_CSV}"', text_toml, count=1, flags=re.M)
     m = re.search(r"^entry_points = \[\n", text_toml, re.M)
     extra = "".join(f'  "entry_{h:08x}@0x{h:08X}",\n' for h in sorted(hints))
     text_toml = text_toml[:m.end()] + extra + text_toml[m.end():]
-    OUT_TOML.write_text(text_toml)
+    OUT_TOML.write_text(text_toml, encoding="utf-8")
 
     gap_bytes = sum(e - s for s, e in gaps)
     print(f".text {t0:#x}-{t1:#x}: {len(gaps)} gaps, {gap_bytes} bytes uncovered")

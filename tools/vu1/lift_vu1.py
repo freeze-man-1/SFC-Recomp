@@ -418,5 +418,5 @@ for k, b in blocks.items():
 o.append('        AUTO_EPILOGUE\n    }\n')
 o.append(f'    constexpr AutoProgram k_{name} = {{"{name}", 0x{h:016x}ull, kRanges, {len(ranges)}u, kEntries, uint32_t(sizeof(kEntries) / sizeof(kEntries[0])), {name}}};')
 o.append(f'    const AutoProgram &{name}Program() {{ return k_{name}; }}\n}}')
-open(out, 'w').write('\n'.join(o) + '\n')
+open(out, 'w', encoding="utf-8").write('\n'.join(o) + '\n')
 print(name, 'blocks', len(blocks), 'distinct', len({k[0] for k in blocks}), 'pairs', sum(len(b.used) for b in blocks.values()), 'of', len(used), 'resume', [hex(x) for x in resume], 'targets', [hex(x) for x in targets], 'bad', {hex(k): v for k, v in bad.items()})

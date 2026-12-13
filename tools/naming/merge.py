@@ -27,10 +27,10 @@ def main():
     ap.add_argument('--min', default='guess', choices=list(RANK))
     a = ap.parse_args()
 
-    rows = list(csv.DictReader(open(LABELS, newline='')))
+    rows = list(csv.DictReader(open(LABELS, newline='', encoding="utf-8")))
     have = {int(r['Address'], 16) for r in rows}
     used = {r['Label'] for r in rows}
-    starts = {int(r['address'], 16) for r in csv.DictReader(open(ROOT / 'docs/function-census.csv'))}
+    starts = {int(r['address'], 16) for r in csv.DictReader(open(ROOT / 'docs/function-census.csv', encoding="utf-8"))}
 
     new, skipped = [], {}
     def skip(why, r):
@@ -63,8 +63,8 @@ def main():
         print('dry run; pass --write to update', LABELS.relative_to(ROOT))
         return
     new.sort(key=lambda r: int(r['Address'], 16))
-    text = LABELS.read_text()
-    with open(LABELS, 'a', newline='') as f:   # append only: existing rows stay byte-identical
+    text = LABELS.read_text(encoding="utf-8")
+    with open(LABELS, 'a', newline='', encoding="utf-8") as f:   # append only: existing rows stay byte-identical
         if text and not text.endswith('\n'):
             f.write('\n')
         w = csv.DictWriter(f, fieldnames=['Address', 'Label', 'Category', 'Confidence', 'Evidence'],

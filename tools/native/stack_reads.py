@@ -59,8 +59,8 @@ def check(a, e):
             if (ins[k].n in ('jr', 'j', 'jal', 'jalr') or ins[k].branch) and k + 1 < n: ex(k + 1, IN[k])
     return bad
 def main():
-    names = {int(r['address'], 16): r for r in csv.DictReader(open(ROOT + '/docs/function-census.csv')) if r['tier'] in ('lifted', 'clean', 'original')}
-    fin = {int(r['Start'], 16): int(r['End'], 16) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv'))}
+    names = {int(r['address'], 16): r for r in csv.DictReader(open(ROOT + '/docs/function-census.csv', encoding="utf-8")) if r['tier'] in ('lifted', 'clean', 'original')}
+    fin = {int(r['Start'], 16): int(r['End'], 16) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv', encoding="utf-8"))}
     tot = 0; out = []
     for a, r in sorted(names.items()):
         if a not in fin or r['name'] == 'ps2_default': continue

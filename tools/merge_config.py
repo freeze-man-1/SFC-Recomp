@@ -60,7 +60,7 @@ def load_labels(taken):
     ps2_recomp replaces any function whose *name* matches a runtime HLE handler, so a label
     must never equal one (with or without leading underscores) or clash with another name.
     """
-    hle = set(re.findall(r"X\((\w+)\)", CALL_LIST.read_text()))
+    hle = set(re.findall(r"X\((\w+)\)", CALL_LIST.read_text(encoding="utf-8")))
     labels, used = {}, {}
     for r in csv.DictReader(LABELS.open()):
         addr, label = int(r["Address"], 16), r["Label"]
@@ -76,8 +76,8 @@ def load_labels(taken):
 
 
 def main():
-    g = tomllib.loads(GHIDRA_TOML.read_text())["general"]
-    a_text = ANALYZER_TOML.read_text()
+    g = tomllib.loads(GHIDRA_TOML.read_text(encoding="utf-8"))["general"]
+    a_text = ANALYZER_TOML.read_text(encoding="utf-8")
     a = tomllib.loads(a_text)["general"]
 
     # Stubs: Ghidra syscall wrappers win on address conflicts.
@@ -132,7 +132,7 @@ def main():
     text = replace_array(text, "stubs", stubs)
     text = replace_scalar(text, "ghidra_output", f'"{OUT_CSV}"')
     text = replace_scalar(text, "output", f'"{OUT_DIR}/"')
-    OUT_TOML.write_text(text)
+    OUT_TOML.write_text(text, encoding="utf-8")
 
     print(f"stubs: {len(stubs)} (ghidra {len(g.get('stubs', []))}, analyzer {len(a.get('stubs', []))})")
     print(f"CSV functions renamed with SDK names: {renamed} / {len(names)} named addresses")

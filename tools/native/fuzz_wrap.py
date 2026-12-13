@@ -14,20 +14,20 @@ def frame(a): # bytes of stack
     return 0
 ends = {}
 import csv
-for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv')): ends[int(r['Start'], 16)] = int(r['End'], 16)
+for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv', encoding="utf-8")): ends[int(r['Start'], 16)] = int(r['End'], 16)
 def depth(a, seen=()): # with everything it calls
     if a in seen: return 0
     return frame(a) + max([depth(i.to, (*seen, a)) for i in map(leaf.I, range(a, ends.get(a, a), 4)) if i.n == 'jal'], default=0)
 sym = {}
 for p in glob.glob(auto + '/sfc_native_auto_*.cpp'):
-    for a, s in re.findall(r'\{0x([0-9A-F]+)u, &\w+, SFC_ORIGINAL\((\w+)\)', open(p).read()): sym[int(a, 16)] = s
+    for a, s in re.findall(r'\{0x([0-9A-F]+)u, &\w+, SFC_ORIGINAL\((\w+)\)', open(p, encoding="utf-8").read()): sym[int(a, 16)] = s
 cc = ['#include "ps2_runtime.h"', '#include <immintrin.h>', 'extern unsigned g_inClean; extern uint8_t g_stack[0x10000 + 16]; extern uint32_t g_sp, g_frame;']; args, syms, lst = [], [], []
-rows = [l.rstrip('\n').split('\t') for l in open(ROOT + '/overrides/clean/index.tsv')]
-hand = list(csv.DictReader(open(ROOT + '/overrides/clean/hand.tsv'), delimiter='\t'))   # hand-written clean functions: their originals are wrapped the same way
+rows = [l.rstrip('\n').split('\t') for l in open(ROOT + '/overrides/clean/index.tsv', encoding="utf-8")]
+hand = list(csv.DictReader(open(ROOT + '/overrides/clean/hand.tsv', encoding="utf-8"), delimiter='\t'))   # hand-written clean functions: their originals are wrapped the same way
 for h in hand: h['header'] = 'hand.h'; h['mem'] = '1'
 # clean versions leaves.py made of hand-ported functions: never lifted, so wrapped and compared with their originals here, as hand.h ones are
 REC = os.environ.get('RECOMP_DIR', ROOT + '/recomp/output')
-porttier = {int(r['address'], 16) for r in csv.DictReader(open(ROOT + '/docs/function-census.csv')) if r['tier'] == 'hand'}
+porttier = {int(r['address'], 16) for r in csv.DictReader(open(ROOT + '/docs/function-census.csv', encoding="utf-8")) if r['tier'] == 'hand'}
 for c in rows:
     a = int(c[0], 16)
     if a in sym or a not in porttier: continue
@@ -70,6 +70,6 @@ for h in hand:
     hp.append(f'void {h["original"]}(uint8_t *, R5900Context *, PS2Runtime *);\nstatic void handPort_{h["name"]}(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) {{ ' + ' '.join(body) + ' }')
     tab.append(f'{{0x{a:X}u, &handPort_{h["name"]}, &{h["original"]}, "{h["name"]}"}},')
 hp.append('extern const SfcAutoPort g_sfcHand[] = {' + ' '.join(tab) + '};\nextern const unsigned g_sfcHandCount = ' + str(len(tab)) + ';')
-open(out + '/hand_ports.cc', 'w').write('\n'.join(hp) + '\n')
-open(out + '/wrap.cc', 'w').write('\n'.join(cc) + '\n'); open(out + '/wrap.args', 'w').write('\n'.join(args) + '\n')
-open(out + '/clean_syms', 'w').write('\n'.join(syms) + '\n'); open(out + '/clean_list.inc', 'w').write('\n'.join(lst) + '\n')
+open(out + '/hand_ports.cc', 'w', encoding="utf-8").write('\n'.join(hp) + '\n')
+open(out + '/wrap.cc', 'w', encoding="utf-8").write('\n'.join(cc) + '\n'); open(out + '/wrap.args', 'w', encoding="utf-8").write('\n'.join(args) + '\n')
+open(out + '/clean_syms', 'w', encoding="utf-8").write('\n'.join(syms) + '\n'); open(out + '/clean_list.inc', 'w', encoding="utf-8").write('\n'.join(lst) + '\n')

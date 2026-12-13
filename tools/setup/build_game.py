@@ -78,7 +78,9 @@ def run(cmd, cwd=None, env=None):
 
 
 def py(script, *args):
-    run([sys.executable, "-P" if sys.version_info >= (3, 11) else "-I", os.path.join(ROOT, "tools", script), *args], cwd=ROOT)
+    # -X utf8: UTF-8 files whatever the system's code page (-I would ignore PYTHONUTF8 on older Pythons).
+    run([sys.executable, "-P" if sys.version_info >= (3, 11) else "-I", "-X", "utf8", os.path.join(ROOT, "tools", script), *args],
+        cwd=ROOT)
 
 
 def sha1(path):
@@ -179,6 +181,23 @@ def fetchcontent_args():
     return args
 
 
+# What CMake's FetchContent needs (PS2Recomp's CMakeLists): the runtime's sources, and the recompiler's when it is built.
+RUNTIME_SOURCES = ("sdl3", "stb", "imgui", "zstd")
+RECOMP_SOURCES = ("elfio", "toml11", "fmt", "libdwarf", "rabbitizer")
+
+
+def check_sources(env, build_recomp):
+    """Fails with a clear message when a source CMake needs is neither in deps/fetchcontent nor downloadable (no Git):
+    otherwise CMake stops deep inside FetchContent with GIT_EXECUTABLE-NOTFOUND."""
+    names = RUNTIME_SOURCES + (RECOMP_SOURCES if build_recomp else ())
+    have = {os.path.basename(p)[:-4].lower() for p in glob.glob(os.path.join(ROOT, "deps", "fetchcontent", "*-src"))}
+    missing = [n for n in names if n not in have]
+    if missing and not shutil.which("git", path=env.get("PATH")):
+        fail("The build needs these third-party sources, which are not in deps/fetchcontent: " + ", ".join(missing)
+             + ". CMake would download them with Git, which is not installed. Download the full release again "
+             "(it carries them), or install Git (https://git-scm.com) and build again.")
+
+
 def configure(build_dir, env, ffmpeg, build_recomp):
     cmd = ["cmake", "-S", PS2RECOMP, "-B", build_dir, f"-DPS2X_BUILD_RECOMP={'ON' if build_recomp else 'OFF'}",
            "-DPS2X_BUILD_ANALYZER=OFF", "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF",
@@ -247,7 +266,7 @@ def make_sources(local_elf, recomp):
     remove_placed(RUNNER, [RECOMP_OUT, os.path.join(ROOT, "overrides")])
     shutil.rmtree(RECOMP_OUT, ignore_errors=True)
     os.makedirs(RECOMP_OUT)
-    with open(os.path.join(ROOT, "recomp", "recomp.log"), "w") as log:
+    with open(os.path.join(ROOT, "recomp", "recomp.log"), "w", encoding="utf-8") as log:
         r = subprocess.run([recomp, toml_out], cwd=os.path.join(ROOT, "recomp"), stdout=log, stderr=subprocess.STDOUT)
     if r.returncode != 0:
         fail(f"ps2_recomp failed (exit {r.returncode}); see recomp/recomp.log")
@@ -299,6 +318,7 @@ def android_ffmpeg(ndk, jobs):
 
 def configure_android(build_dir, env, ndk, ffmpeg_dir):
     """The cross-compile for Android: the same sources, the NDK's compiler, SDL3 as the app's shared library."""
+    check_sources(env, build_recomp=False)
     ffmpeg = [f"-DPS2X_ENABLE_FFMPEG=ON", f"-DPS2X_FFMPEG_DIR={ffmpeg_dir}".replace("\\", "/")] if ffmpeg_dir else ["-DPS2X_ENABLE_FFMPEG=OFF"]
     cmd = [CMAKE, "-S", PS2RECOMP, "-B", build_dir] + android.cmake_args(ndk) + ffmpeg + [
         "-DPS2X_BUILD_RECOMP=OFF", "-DPS2X_BUILD_ANALYZER=OFF", "-DPS2X_BUILD_TEST=OFF", "-DPS2X_BUILD_STUDIO=OFF",
@@ -363,6 +383,9 @@ def main():
         a.build_dir = os.path.join(ROOT, "build", "game-android-arm64" if to_android else "game")
     if os.environ.get("SFC_LAUNCHER") and hasattr(os, "setpgrp"):
         os.setpgrp()  # the launcher's Cancel kills this process group: CMake, Ninja and the compilers with it
+    # The scripts it starts read and write UTF-8 files. They say so in their open() calls, and this keeps any that do
+    # not from using the system's code page (cp1252 and the like on Windows: "'charmap' codec can't decode").
+    os.environ["PYTHONUTF8"] = "1"
 
     elf = os.path.abspath(a.elf)
     if not os.path.isfile(elf):
@@ -427,6 +450,10 @@ def main():
 
     step(1, "Configuring the build")
     recomp = a.recomp or (os.path.join(ROOT, "bin", "ps2_recomp" + EXE) if os.path.isfile(os.path.join(ROOT, "bin", "ps2_recomp" + EXE)) else None)
+    if not recomp and os.path.isdir(os.path.join(ROOT, "bin")):
+        print(f"bin/ps2_recomp{EXE} is missing (an antivirus may have removed it): building the recompiler from source "
+              "instead, which takes a few minutes more", flush=True)
+    check_sources(env, build_recomp=not recomp)
     configure(host_build_dir, env, ffmpeg, build_recomp=not recomp)
     if not recomp:
         build(host_build_dir, "ps2_recomp", a.jobs, env)

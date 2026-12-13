@@ -42,16 +42,16 @@ class Game:
                 os.remove(f)
             os.mkfifo(f)
         mov = os.path.join(work, 'idle.mov')  # a movie keeps the keyboard out of it: no buttons until the end
-        with open(mov, 'w') as f:
+        with open(mov, 'w', encoding="utf-8") as f:
             f.write('PS2XMOV 1\n99999999 0000\n')
         env = dict(os.environ, PS2X_GS='gpu', PS2X_LANG=os.environ.get('PS2X_TAS_LANG', 'en'), PS2X_DET_PACE=os.environ.get('PS2X_TAS_PACE', '0'), PS2X_MOVIE_PLAY=mov, PS2X_CTL=ctl,
                    PS2X_HIDDEN='0' if show else '1',
                    PS2X_STATE_DIR=os.path.join(work, 'states'))
-        self.log = open(os.path.join(work, 'boot.log'), 'w')
+        self.log = open(os.path.join(work, 'boot.log'), 'w', encoding="utf-8")
         self.p = subprocess.Popen([BIN, os.path.join(ROOT, 'disc/SLPM_659.67')], cwd=work, env=env, stdout=self.log,
                                   stderr=subprocess.STDOUT)
-        self.w = open(ctl + '.in', 'w')
-        self.r = open(ctl + '.out', 'r')
+        self.w = open(ctl + '.in', 'w', encoding="utf-8")
+        self.r = open(ctl + '.out', 'r', encoding="utf-8")
         self.tick = self._ok()
         self.saved = {}  # path -> frame, for the states this Game saved
         self.inputs = []  # (vsync, buttons, lx, ly, rx, ry) as set with pad(), for writing a movie
@@ -83,7 +83,7 @@ class Game:
 
     def write_movie(self, path, since=0):
         """The pad() calls from vsync `since` on, as a movie (each holds until the next)."""
-        with open(path, 'w') as f:
+        with open(path, 'w', encoding="utf-8") as f:
             f.write('PS2XMOV 1\n')
             for t, b, lx, ly, rx, ry in self.inputs:
                 if t >= since:
@@ -127,7 +127,7 @@ class Game:
         offs = sorted({o for r in rows for o in [r[1]] + r[4]})
         if offs:
             out = subprocess.run(['addr2line', '-f', '-e', BIN] + [hex(o) for o in offs], capture_output=True,
-                                 text=True).stdout.split('\n')
+                                 text=True, encoding="utf-8").stdout.split('\n')
             names = {o: _guest(out[2 * i]) for i, o in enumerate(offs)}
         return [(t, names.get(o, hex(o)), a, v, [names.get(x, hex(x)) for x in stk]) for t, o, a, v, stk in rows]
 

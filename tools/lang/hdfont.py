@@ -68,7 +68,7 @@ def ink_key(rows):
 def find_ttf():
     try:
         out = subprocess.run(['fc-match', '-f', '%{file}', 'Noto Sans CJK JP:style=Regular'], capture_output=True,
-                             text=True, timeout=10).stdout.strip()
+                             text=True, timeout=10, encoding="utf-8").stdout.strip()
         if out and os.path.exists(out):
             return out
     except (OSError, subprocess.SubprocessError):

@@ -979,5 +979,5 @@ def rets(L):
         elif st[0] == 'loop': yield from rets(st[2])
 
 if __name__ == '__main__' and sys.argv[1:] == ['--switch-tables']:   # for the fuzz: the table words, which the game never writes
-    fin = {int(r['Start'], 16): int(r['End'], 16) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv'))}
+    fin = {int(r['Start'], 16): int(r['End'], 16) for r in csv.DictReader(open(ROOT + '/config/SLPM_659.67_functions.final.csv', encoding="utf-8"))}
     for a, w in sorted(switch_tables({a: e for a, e in fin.items() if a < 0x310000}).items()): print(f'{{0x{a:x}u, 0x{w:x}u}},')

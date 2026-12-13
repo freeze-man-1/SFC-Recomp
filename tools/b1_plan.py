@@ -777,7 +777,7 @@ def main():
         b0 = snapshot(g)
         HOME.update({p: (b0.unit(p).pos[0], b0.unit(p).pos[2]) for p in PARTY})
         if prefix:
-            for line in open(prefix).read().split('\n')[1:]:
+            for line in open(prefix, encoding="utf-8").read().split('\n')[1:]:
                 w = line.split()
                 if w and not w[0].startswith('#') and int(w[0]) < start:
                     g.inputs.append((int(w[0]), int(w[1], 16), *(int(x, 16) for x in (w[2:] or ['80'] * 4))))

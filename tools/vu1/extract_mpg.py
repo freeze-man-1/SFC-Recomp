@@ -6,7 +6,7 @@ sys.argv = ["scan_mpg.py", elf]
 buf = io.StringIO()
 space = {"__name__": "__main__"}
 with contextlib.redirect_stdout(buf):
-    exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scan_mpg.py")).read(), space)
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scan_mpg.py"), encoding="utf-8").read(), space)
 blob, mpg = space["blob"], space["mpg"]
 for n, (off, pairs, h, ends) in enumerate(space["rows"]):
     code, p = b"", off
