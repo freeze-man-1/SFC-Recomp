@@ -161,7 +161,7 @@ def main():
         if NBSP not in font.glyphs:
             font.add_alias(NBSP, ' ')
         # The battle goals list defeated units as name + 、 + space (WinConditions_Build 0x193078 writes U+3001 as
-        # an immediate, 0x1931D4), so a translation that has no 、 of its own draws it as a comma: "Ryuhain, Chicol".
+        # an immediate, 0x1931D4), so a translation that has no 、 of its own draws it as a comma: "Ryuhein, Chicol".
         if not any('、' in t for d in trans.values() for t in d.values()):
             font.add_alias(0x3001, ',')
         path = os.path.join(out_dir, 'RESOURCE', 'FONT', 'JAPFONT.XBF')

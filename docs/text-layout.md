@@ -102,7 +102,7 @@ pieces. In a UI word or message the builder keeps leading and trailing spaces (a
 | | word 42 + `%d` + message 16; word 43 + `%d` + message 17 | `EXP +` 20000 `!`; `Funds +` 20000 `!` |
 | `NameEntry_Confirm` 0x1B3708 | message 6 + newline + 「 name 」 + newline + word 16 | `Name:` / 「 Hiro 」 / `Is this OK?` |
 | `LearnedPopup_Render` 0x1A7450: 480x100 window at 80,100, text from x 92, each piece placed at the previous one's measured width | word 80 (skill) or 79 (special) + name + word 81 | `Skill ` Guts ` learned!` |
-| `WinConditions_Build` 0x193078 | word 53 / names joined by 、 and a space (U+3001 is an immediate at 0x1931D4) + word 51 / `"CT "` + `%d` + word 52 / word 50 | Ryuhain`, ` Chicol`, ` Yofan ` defeated` (the builder draws 、 as a comma, below) |
+| `WinConditions_Build` 0x193078 | word 53 / names joined by 、 and a space (U+3001 is an immediate at 0x1931D4) + word 51 / `"CT "` + `%d` + word 52 / word 50 | Ryuhein`, ` Chicol`, ` Yohwan ` defeated` (the builder draws 、 as a comma, below) |
 | `SaveSlot_DrawLabels` 0x1B0B50, 0x1B9888 | `"%s%2d%s"`: number + word 30 + chapter name, also words 34-37 | 5` Ch.` Frozen Land |
 
 The 、 in the battle goals comes from the code, not a text file. When a translation has no 、 of its own, the builder
