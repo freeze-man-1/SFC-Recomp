@@ -9,6 +9,11 @@
 - **PS2 disc with subtitles (optional).** `make_en_iso.py --movie-subtitles` burns the subtitles into the
   movies of the English disc image, for a real PS2 or an emulator (`--subtitle-position top` to put them at the
   top). Off by default; the movies stay the same size, and the sound is untouched.
+- **Language pack tools for subtitles.** `pack.py` exports the `.srt` files (and an optional font) into the
+  `.sfclang`, installs them, and refuses a malformed file or one that still holds Japanese; `pack.py info` counts
+  them. `build.py` checks them when it builds the language, and `python3 tools/lang/subtitles.py check <code>`
+  lists the subtitled movies and any problems. The English pack zip carries the subtitles, and its install guide
+  explains them. Documented in `lang/README.md` (Movie subtitles) and `docs/english-iso.md`.
 - **Movie transcription tool** (`tools/lang/movie_transcribe.py`): writes a timed Japanese draft subtitle file for
   every movie from your own disc, with Whisper speech recognition run on your computer, ready to translate.
 - **Fixed: Windows build stopping with `GIT_EXECUTABLE-NOTFOUND`** when the release's `bin/ps2_recomp.exe` was
@@ -17,6 +22,8 @@
   missing and Git is not installed, the launcher now says so plainly instead of failing inside CMake.
 - **Fixed: Windows build stopping with `'charmap' codec can't decode`.** The build's scripts read and write their
   files as UTF-8 now, whatever the system's code page.
+- The Android game file build makes the same check for missing third-party sources.
+- There is no 0.7.7: the version after 0.7.6 is 0.7.8.
 
 ## 0.7.6
 
