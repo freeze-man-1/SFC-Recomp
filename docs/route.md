@@ -119,7 +119,7 @@ Souls on this route:
 | 2 | stage 5 | **Bird Eye** (3,000): +30 hit. One for Chic, so her follow-up shots land. |
 | 3 | stages 6 and 9 | **Killer Emblem** (3,000) / **Assassin Badge** (7,000): +20 crit, ×1.5 damage. One for Hiro. |
 | 4 | from stage 7 | **Power Ring II** (5,000, STR +5) on the carries; **Attack Ring** (5,000, ATK +10) is worth about the same. |
-| 5 | when ahead on gold | Armor, best you can afford: Copper Bracelet (stage 1, 1,500) → Iron Bracelet (3, 2,200) → Silver Bracelet (4, 2,900) → Gold Bracelet (5, 4,000) → Platinum Bracelet (6, 4,800) → Jade Bracelet (7, 6,500) → Platinum Gloves (8, 8,000) → Emerald Gloves (9, 10,000) → Crystal Bracelet (11, 14,000). Battles also drop much of this; equip drops before buying. |
+| 5 | when ahead on gold | Armor, best you can afford: Copper Band (stage 1, 1,500) → Iron Band (3, 2,200) → Silver Band (4, 2,900) → Gold Band (5, 4,000) → Platinum Band (6, 4,800) → Jade Band (7, 6,500) → Platinum Gloves (8, 8,000) → Emerald Gloves (9, 10,000) → Crystal Band (11, 14,000). Battles also drop much of this; equip drops before buying. |
 | 6 | for long fights | Grass / High Grass / Cure Grass for healing, Clear Herb for status, Battle Trumpet (morale +10, from stage 1, 3,000). |
 
 Morale is ±0.5% damage per point away from 100, for everything.
