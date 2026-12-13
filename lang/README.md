@@ -170,6 +170,20 @@ the player asks for it: `tools/make_en_iso.py ... --movie-subtitles` (see
 [docs/english-iso.md](../docs/english-iso.md)). Language packs carry the `.srt` files and the font; like the
 catalogs, they must not hold Japanese text, so a pack is refused while a subtitle line still has some.
 
+To start a translation, `tools/lang/movie_transcribe.py` writes a timed Japanese draft of every movie from your own
+disc, using speech recognition (Whisper) on your computer:
+
+```bash
+python3 -m venv ~/.cache/sfc-whisper && ~/.cache/sfc-whisper/bin/pip install faster-whisper
+~/.cache/sfc-whisper/bin/python tools/lang/movie_transcribe.py <disc folder> --lang en
+```
+
+The drafts go to `lang/<code>/movies-ja/` (ignored by git; they are the game's script, so keep them to yourself). Copy
+a draft into `lang/<code>/movies/`, replace each line with your translation and fix the times where needed. Speech
+recognition gets names and quiet lines wrong, so check against the movie. The first run downloads the Whisper model
+(large-v3, about 3 GB; `--model medium` is smaller and faster). The whole disc takes a few hours on a CPU, and the tool
+continues where it stopped.
+
 ## How it works
 
 The game reads its text from UTF-16 files inside `.STR` archives under `JAPPACK/`. `build.py` copies an archive,

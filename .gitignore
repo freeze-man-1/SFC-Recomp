@@ -46,3 +46,4 @@ __pycache__/
 /bin/
 /dist/
 /lang/*/movies/
+/lang/*/movies-ja/

@@ -6,6 +6,8 @@
   (`movies/*.srt`). F10 > Game > Movie subtitles shows them or hides them, puts them at the bottom or top of the
   picture or in a strip under it (the picture is made a little smaller), and sets the text size. The English pack
   has subtitles for 57 movies.
+- **Movie transcription tool** (`tools/lang/movie_transcribe.py`): writes a timed Japanese draft subtitle file for
+  every movie from your own disc, with Whisper speech recognition run on your computer, ready to translate.
 - **PS2 disc with subtitles (optional).** `make_en_iso.py --movie-subtitles` burns the subtitles into the
   movies of the English disc image, for a real PS2 or an emulator (`--subtitle-position top` to put them at the
   top). Off by default; the movies stay the same size, and the sound is untouched.
