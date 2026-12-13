@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.7.8
 
 - **Movie subtitles.** A language pack can now carry subtitles for the story and special-attack movies
   (`movies/*.srt`). F10 > Game > Movie subtitles shows them or hides them, puts them at the bottom or top of the
   picture or in a strip under it (the picture is made a little smaller), and sets the text size. The English pack
   has subtitles for 57 movies.
+- **PS2 disc with subtitles (optional).** `make_en_iso.py --movie-subtitles` burns the subtitles into the
+  movies of the English disc image, for a real PS2 or an emulator (`--subtitle-position top` to put them at the
+  top). Off by default; the movies stay the same size, and the sound is untouched.
 - **Movie transcription tool** (`tools/lang/movie_transcribe.py`): writes a timed Japanese draft subtitle file for
   every movie from your own disc, with Whisper speech recognition run on your computer, ready to translate.
 - **Fixed: Windows build stopping with `GIT_EXECUTABLE-NOTFOUND`** when the release's `bin/ps2_recomp.exe` was
@@ -14,9 +17,6 @@
   missing and Git is not installed, the launcher now says so plainly instead of failing inside CMake.
 - **Fixed: Windows build stopping with `'charmap' codec can't decode`.** The build's scripts read and write their
   files as UTF-8 now, whatever the system's code page.
-- **PS2 disc with subtitles (optional).** `make_en_iso.py --movie-subtitles` burns the subtitles into the
-  movies of the English disc image, for a real PS2 or an emulator (`--subtitle-position top` to put them at the
-  top). Off by default; the movies stay the same size, and the sound is untouched.
 
 ## 0.7.6
 
