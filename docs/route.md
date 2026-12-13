@@ -106,7 +106,7 @@ Souls on this route:
 | Manbee | 4-3 | ATK +5, DEF +5, AGL +10, LUK +5; Fireball, Sealing Flash at 18 | fast hitter |
 | Mayura | 5-3 (choose to go after her) | MAG +30, INT +10; Ice Needle, Demon Freeze, **Green Noah** at 20 | magic plus heals; second skeleton |
 | Bulmak | 6-2 | ATK +5, DEF +8, wind +50 | skip |
-| Guriza | 9-2 | ATK +10, MAG +15, DEF +20, STR +5, holy +30; La Delfes, Langoot at 20 | replaces Big Mama |
+| Guriza | 9-2 | ATK +10, MAG +15, DEF +20, STR +5, holy +30; La Delfes, Langguth at 20 | replaces Big Mama |
 | Ares | 18-2 (Neugard route) | ATK +10, DEF +15, STR +10; Sealing Flash, **Sword R.S.V** at 30 | best physical soul on the route |
 
 ## Equipment and shopping
