@@ -1,6 +1,6 @@
 # SFC-Recomp: Spectral Force Chronicle for PC
 
-**Play Spectral Force Chronicle (PS2, 2008) as a native Windows and Linux game: 60 fps, 16:9 widescreen, up to 4x
+**Play Spectral Force Chronicle (PS2, 2005) as a native Windows and Linux game: 60 fps, 16:9 widescreen, up to 4x
 resolution, English through a language pack, save states and fast-forward. No emulator and no BIOS. It can even run
 in your browser, built and served on your own computer.**
 
