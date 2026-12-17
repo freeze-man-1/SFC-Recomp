@@ -10,6 +10,7 @@
 #include "ps2_runtime_macros.h"
 #include "runtime/ps2_memory.h"
 #include "runtime/ps2_movie.h"
+#include "runtime/ps2_subtitles.h"
 #include "runtime/ps2_savestate.h"
 #include "runtime/ps2_host_file.h"
 
@@ -213,13 +214,15 @@ namespace
         ret(ctx, 0);
     }
 
-    // FUN_001fdde8(handle, int *out): reads handle record +0x64, which the game uses to decide whether a newly played
-    // effect needs ZenAudio_ResumeSound. Native sounds start playing, so it reads 0.
+    // FUN_001fdde8(handle, int *out): reads handle record +0x64, the driver's "paused" flag. The game asks it before
+    // ZenAudio_ResumeSound: after an in-battle movie (FUN_0011a258 pauses the music, FUN_0011a328 resumes it only when
+    // this reads non-zero) and for newly played effects. Reading 0 for a paused sound left the music silent for the
+    // rest of the battle after a special move's movie.
     void handleFlag(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
     {
-        const int32_t zero = 0;
+        const int32_t paused = g_engine->status(static_cast<int>(GPR_S32(ctx, 4))) == Status::Paused ? 1 : 0;
         if (const uint32_t out = GPR_U32(ctx, 5))
-            std::memcpy(getMemPtr(rdram, out), &zero, 4);
+            std::memcpy(getMemPtr(rdram, out), &paused, 4);
         ret(ctx, 0);
     }
 
@@ -460,6 +463,9 @@ namespace
             {
                 const int32_t where = transferStatus();
                 g_engine->pcmRingStop();
+                // Every movie ends here, skipped or not. The game's sceMpegDelete (0x2F50D0) is an empty leaf that is
+                // inlined into its caller, so the decoder's own end never comes and the last subtitle would stay up.
+                ps2x::subtitles::movieEnded();
                 ret(ctx, where);
                 return;
             }

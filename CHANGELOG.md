@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: battle music stopping for the rest of the battle** after a special attack that plays a movie.
+- **Fixed: the last movie subtitle staying on screen** after a movie was skipped with Start. Subtitles are now
+  cleared whenever a movie ends.
+
 ## 0.7.8
 
 - **Movie subtitles.** A language pack can now carry subtitles for the story and special-attack movies

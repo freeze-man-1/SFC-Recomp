@@ -51,7 +51,7 @@ Handles are small ints indexing a 0x94-byte record table (gp−0x66e8 / DAT_003f
 | ZenAudio_PlayByName 0x1FCA00 | PlayBgm | (h, path, loop): stream the XAU from disc. PlayBgm passes loop = 1 |
 | ZenAudio_PlayMem 0x1FCCF8 | PlaySoundEffect | (h, xau*, loop): play from EE memory. Validates the header |
 | ZenAudio_GetSoundStatus 0x1FD2F0 | game wrappers | (h, int *out): 0 stopped, 1 playing, 2 paused, otherwise the raw state |
-| FUN_001fdde8 | PlaySoundEffect | (h, int *out) = record +0x64 (a pause-related flag). If it is set, the game calls ResumeSound |
+| FUN_001fdde8 | PlaySoundEffect, after in-battle movies | (h, int *out) = record +0x64, set while the sound is paused. If it is set, the game calls ResumeSound. Around a special move's movie the game pauses the music (FUN_0011a258) and resumes it afterwards only when this reads 1 (FUN_0011a328), so the native engine must report its paused state |
 | ZenAudio_SetMasterVolume 0x1FD660 | InitAudio | see Volumes |
 | ZenAudio_SetSoundVolume 0x1FD840 | PlayBgm, PlaySoundEffect | see Volumes |
 | ZenAudio_ResumeSound 0x1FDD68 | wrappers | batch 0x9c00 |
@@ -74,8 +74,7 @@ is set).
 4. Read BGM files from the disc image (host ISO9660 reader, or extracted files), and SFX from the EE pointer.
 
 ## Still to confirm during implementation
-- The meaning of CreateHandle arguments 1, 3 and 6, and record +0x64 (FUN_001fdde8). The native engine can ignore
-  them unless the game reads them back.
+- The meaning of CreateHandle arguments 1, 3 and 6. The native engine can ignore them unless the game reads them back.
 - Whether BGM loops seamlessly in the emulated path (leave the title screen for more than 76 s) — this is the
   reference for parity.
 
