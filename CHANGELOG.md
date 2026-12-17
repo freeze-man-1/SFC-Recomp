@@ -1,22 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
-- **Fixed: battle music stopping for the rest of the battle** after a special attack that plays a movie.
-- **Fixed: the last movie subtitle staying on screen** after a movie was skipped with Start. Subtitles are now
-  cleared whenever a movie ends.
-- **Android: fixed the sound staying off after a phone call** (or another app) interrupted the game. The game now
-  opens the sound output again whenever it returns to the screen.
-- **Cutscene text keeps up with the voices in translations.** The game types its text at a fixed speed made for
-  Japanese, so 49 of the 804 English cutscene lines vanished before they were finished. A line that would run late
-  is now typed faster, so it is complete with time left to read. Lines that fit, and Japanese, keep their speed.
+- **Fixed: some special attacks dropping to about 20 frames per second on a phone** (Hiro's second special, with the red
+  whirl). The game draws these effects into a separate picture first, and the renderer fetched that picture back from
+  the graphics chip for every frame because of a rounding error at its edge. It now stays on the chip.
 - **Smoother camera turns in battle, and far less graphics memory.** The game keeps moving the same textures around
   in the PS2's video memory, and each move was treated as a new texture: turning the camera in one room decoded and
   uploaded thousands of copies, up to 900 MB. Textures are now recognised by what they show. Same picture; the same
   turn needs about 50 textures and 7 MB.
-- **Fixed: some special attacks dropping to about 20 frames per second on a phone** (Hiro's second special, with the red
-  whirl). The game draws these effects into a separate picture first, and the renderer fetched that picture back from
-  the graphics chip for every frame because of a rounding error at its edge. It now stays on the chip.
+- **Android: fixed the sound staying off after a phone call** (or another app) interrupted the game. The game now
+  opens the sound output again whenever it returns to the screen.
+- **Fixed: battle music stopping for the rest of the battle** after a special attack that plays a movie.
+- **Cutscene text keeps up with the voices in translations.** The game types its text at a fixed speed made for
+  Japanese, so 49 of the 804 English cutscene lines vanished before they were finished. A line that would run late
+  is now typed faster, so it is complete with time left to read. Lines that fit, and Japanese, keep their speed.
+- **Fixed: the last movie subtitle staying on screen** after a movie was skipped with Start. Subtitles are now
+  cleared whenever a movie ends.
+- **Names follow Spectral Force 3's English release.** Characters, places, titles and items in the field guide and the
+  route notes use the official spellings (Jadou, Bayard, Ludora, Flauster, Phantom Band and many more).
+- **Field guide: a Cast tab** with 92 story characters by faction, each with a short description free of late-story
+  twists and a link to the unit's stats.
+- To get these fixes, build the game again with the new launcher; for Android, also make a new game file and choose it
+  in the app ("Change game file").
 
 ## 0.7.8
 
