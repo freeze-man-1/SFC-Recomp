@@ -5,6 +5,13 @@
 - **Fixed: battle music stopping for the rest of the battle** after a special attack that plays a movie.
 - **Fixed: the last movie subtitle staying on screen** after a movie was skipped with Start. Subtitles are now
   cleared whenever a movie ends.
+- **Cutscene text keeps up with the voices in translations.** The game types its text at a fixed speed made for
+  Japanese, so 49 of the 804 English cutscene lines vanished before they were finished. A line that would run late
+  is now typed faster, so it is complete with time left to read. Lines that fit, and Japanese, keep their speed.
+- **Smoother camera turns in battle, and far less graphics memory.** The game keeps moving the same textures around
+  in the PS2's video memory, and each move was treated as a new texture: turning the camera in one room decoded and
+  uploaded thousands of copies, up to 900 MB. Textures are now recognised by what they show. Same picture; the same
+  turn needs about 50 textures and 7 MB.
 
 ## 0.7.8
 

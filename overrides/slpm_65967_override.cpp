@@ -10,6 +10,7 @@
 #include "runtime/gs/gs_gpu_backend.h"
 #include "sfc_shader_seed.h"
 
+#include <bit>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -361,6 +362,63 @@ namespace
             ps2x::host::setStoryScene(mode == kModeStory);
     }
 
+    // Cutscene text that keeps up with its voice. EventDialogue_Update (0x165D58) types a line at a fixed 14 letters a
+    // second from the line's own clock and takes the line away when its time (the voice's length) is over. Japanese
+    // fits; a translation has two to three times the letters, and short lines were cut off half typed. In a
+    // translation, a line that would not be complete by kTextShare of its time gets its clock run faster, just
+    // enough to be. Every other line keeps the game's pace. The clock drives nothing but the number of letters shown.
+    //   scene +0x20 -> in-game event, +0x04 -> dialogue manager, +0x20 -> current line (0 between lines), +0x00 -> cue:
+    //   +0x00 page (+0x00 text, +0x08 letters), +0x04 start s, +0x08 duration s, +0x10 started, +0x18 clock s
+    constexpr float kLettersPerSecond = 14.0f;
+    constexpr float kTextShare = 0.6f;
+
+    void paceSceneText(PS2Runtime &runtime)
+    {
+        static uint32_t s_cue = 0u;
+        static float s_clock = 0.0f;
+        uint8_t *ram = runtime.memory().getRDRAM();
+        const auto read = [&](uint32_t a) {
+            uint32_t v;
+            std::memcpy(&v, ram + (a & 0x01FFFFFCu), sizeof(v));
+            return v;
+        };
+        const auto readFloat = [&](uint32_t a) { return std::bit_cast<float>(read(a)); };
+        const auto follow = [&](uint32_t a) { // the object a word points to, or 0 when it cannot be one
+            const uint32_t p = read(a) & 0x1FFFFFFFu;
+            return p >= 0x00100000u && p < 0x01FFFF00u && (p & 3u) == 0u ? p : 0u;
+        };
+        uint32_t at = follow(kFramework + 56u);
+        uint32_t cue = 0u, page = 0u;
+        if (at && read(at + 0xB0u) == kModeStory && (at = follow(at + 0x20u)) && (at = follow(at + 0x04u)) &&
+            (at = follow(at + 0x20u)) && (cue = follow(at)) && read(cue + 0x10u) == 1u)
+            page = follow(cue);
+        if (!page)
+        {
+            s_cue = 0u;
+            return;
+        }
+        const float clock = readFloat(cue + 0x18u), duration = readFloat(cue + 0x08u);
+        const uint32_t letters = read(page + 0x08u);
+        const float step = clock - s_clock; // what the game added since the last look
+        const bool same = s_cue == cue;
+        s_cue = cue;
+        s_clock = clock;
+        if (!same || !(step > 0.0f && step < 0.5f) || letters == 0u || letters > 255u || !(duration > 0.0f && duration < 600.0f))
+            return;
+        const float needed = static_cast<float>(letters) / (duration * kTextShare); // letters a second
+        if (needed <= kLettersPerSecond)
+            return;
+        // Only text in an alphabet: Japanese keeps the original pace (letters are UTF-16, kana and kanji from U+3000).
+        const uint32_t text = follow(page);
+        uint32_t wide = 0u;
+        for (uint32_t i = 0u; text && i < letters; ++i)
+            wide += ram[text + i * 2u + 1u] >= 0x30u ? 1u : 0u;
+        if (!text || wide * 2u > letters)
+            return;
+        s_clock = clock + step * (needed / kLettersPerSecond - 1.0f);
+        std::memcpy(ram + cue + 0x18u, &s_clock, sizeof(s_clock));
+    }
+
     // Widescreen (PS2X_WIDESCREEN=1, runtime gs_widescreen.h): Hor+ 3D. RenderWare's camera sync callback
     // (0x2ABB88, installed at camera +0x10 by RwCameraCreate 0x2AB278 and called through that pointer whenever the
     // camera's frame is dirty, which RwCameraSetViewWindow 0x2AB688 makes it) builds the view matrix and frustum from
@@ -453,6 +511,7 @@ namespace
         registerSfcIop(runtime);
 
         ps2x::movie::addVBlankHook([&runtime](uint64_t) { watchStoryScene(runtime); });
+        ps2x::movie::addVBlankHook([&runtime](uint64_t) { paceSceneText(runtime); });
 
         if (const char *env = std::getenv("PS2X_SKIP_MOVIES"))
             g_moviesToSkip = std::strtol(env, nullptr, 10);
